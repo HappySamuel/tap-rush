@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主持人控制台 Host</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; background: #12111f; color: #eee; }
+  header { padding: 14px 20px; background: linear-gradient(90deg, #7a0f2a, #2c1450); display: flex; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 20px; } header .ph { font-size: 15px; padding: 4px 14px; border-radius: 20px; background: #0006; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: #1d1b30; border: 1px solid #ffffff1c; border-radius: 14px; padding: 18px; }
+  section h2 { margin: 0 0 12px; font-size: 16px; color: #ffcf5a; }
+  .wide { grid-column: 1 / -1; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 18px; color: #fff; background: #3a3860; cursor: pointer; }
+  button:hover { filter: brightness(1.15); } button:disabled { opacity: .4; cursor: not-allowed; }
+  .go { background: #16a34a; font-size: 20px; padding: 16px 28px; font-weight: 700; } .stop { background: #dc2626; } .warn { background: #b45309; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  label { display: block; font-size: 13px; opacity: .8; margin: 10px 0 4px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ffffff33; background: #0003; color: #fff; font: inherit; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { display: flex; gap: 12px; } .stat div { flex: 1; background: #0003; border-radius: 10px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 30px; color: #5bd1ff; } .stat span { font-size: 12px; opacity: .7; }
+  ol { margin: 0; padding-left: 22px; line-height: 1.9; } .links a { color: #5bd1ff; margin-right: 18px; }
+  #msg { font-size: 14px; min-height: 20px; color: #ffcf5a; margin-top: 10px; }
+  #qr { width: 180px; height: 180px; background: #fff; padding: 8px; border-radius: 10px; }
+  #login { position: fixed; inset: 0; background: #12111f; display: flex; align-items: center; justify-content: center; z-index: 9; }
+  #login > div { width: 320px; } #login h2 { margin-top: 0; }
+  .small { font-size: 12px; opacity: .65; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="login"><div>
+  <h2>主持人登录 · Host login</h2>
+  <input id="pw" type="password" placeholder="主持人密码 Password" autofocus>
+  <button class="go" style="width:100%;margin-top:12px;font-size:16px" id="loginbtn">进入 Enter</button>
+  <div id="loginmsg" class="small" style="margin-top:10px;color:#ff8a8a"></div>
+</div></div>
+
+<header><h1>🏁 主持人控制台 · Host Console</h1><div class="ph" id="phase">-</div></header>
+<main>
+  <section class="wide">
+    <h2>比赛控制 · Race control</h2>
+    <div class="stat" style="margin-bottom:14px">
+      <div><b id="s-total">0</b><span>总人数 Players</span></div>
+      <div><b id="s-online">0</b><span>在线 Online</span></div>
+      <div><b id="s-bots">0</b><span>机器人 Bots</span></div>
+      <div><b id="s-time">-</b><span>剩余 Time</span></div>
+    </div>
+    <div class="btns">
+      <button class="go" id="b-start">▶ 开始发车 Start</button>
+      <button class="stop" id="b-abort">■ 中止 Abort</button>
+      <button id="b-reset">↺ 回到大厅 Back to lobby</button>
+      <button class="warn" id="b-new">✕ 新比赛（清空所有玩家）New game</button>
+    </div>
+    <div id="msg"></div>
+    <div class="small">发车后有 6 秒发车灯倒计时。比赛结束后点「回到大厅」可保留玩家再跑一场；「新比赛」会清空所有玩家，需要大家重新扫码。</div>
+  </section>
+
+  <section>
+    <h2>比赛设置 · Settings</h2>
+    <div class="grid2">
+      <div><label>活动名称（英文）Title</label><input id="c-title"></div>
+      <div><label>活动名称（中文）</label><input id="c-titleCn"></div>
+      <div><label>赛段（英文）Stage</label><input id="c-stage"></div>
+      <div><label>赛段（中文）</label><input id="c-stageCn"></div>
+      <div><label>比赛时长（秒）Duration</label><input id="c-dur" type="number" min="10" max="600"></div>
+      <div><label>每圈点击数 Taps / lap</label><input id="c-tpl" type="number" min="5" max="200"></div>
+      <div><label>每人每秒最多计 N 次点击（防作弊）</label><input id="c-cps" type="number" min="4" max="30"></div>
+    </div>
+    <div class="btns" style="margin-top:14px"><button id="b-save">保存设置 Save</button></div>
+  </section>
+
+  <section>
+    <h2>演示机器人 · Demo bots</h2>
+    <div class="small" style="margin-bottom:8px">没有真人时用来测试大屏效果：机器人会自动点击。正式活动前请清除。</div>
+    <div class="grid2"><div><label>数量 Count</label><input id="bn" type="number" value="40" min="1" max="600"></div><div style="align-self:end"><button id="b-bots" style="width:100%">添加 Add</button></div></div>
+    <div class="btns" style="margin-top:12px"><button id="b-clr">清除所有机器人 Remove bots</button></div>
+  </section>
+
+  <section>
+    <h2>入口 · Links</h2>
+    <div class="links"><a id="l-screen" target="_blank">大屏 Screen</a><a id="l-play" target="_blank">玩家页 Player</a><a id="l-csv">下载成绩 CSV</a></div>
+    <div style="margin-top:14px;display:flex;gap:16px;align-items:center"><div id="qr"></div><div class="small" id="joinurl"></div></div>
+  </section>
+
+  <section>
+    <h2>实时前五名 · Top 5</h2>
+    <ol id="top5"></ol>
+  </section>
+</main>
+
+<script src="/qr.js"></script>
+<script src="/common.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pw = sessionStorage.getItem('tr_pw') || '';
+  var st = { phase: 'lobby', endAt: 0, cfg: null, filled: false };
+  var PH = { lobby: '大厅 Lobby', countdown: '倒计时 Countdown', racing: '比赛中 Racing', finished: '已结束 Finished' };
+  var api = TR.connect({
+    hello: function () { return { role: 'host', pw: pw }; },
+    onOpen: function () {},
+    onMsg: function (m) {
+      if (m.t === 'denied') { $('login').style.display = 'flex'; $('loginmsg').textContent = pw ? '密码错误 Wrong password' : ''; sessionStorage.removeItem('tr_pw'); return; }
+      if (m.t === 'phase') { $('login').style.display = 'none'; st.phase = m.phase; st.endAt = m.endAt; fill(m.config); upd(); }
+      else if (m.t === 'hostinfo') { $('s-total').textContent = m.total; $('s-bots').textContent = m.bots; $('s-online').textContent = m.online; fill(m.config); }
+      else if (m.t === 'snap') {
+        $('s-total').textContent = m.total;
+        $('top5').innerHTML = m.top.slice(0, 5).map(function (e) { return '<li>' + TR.esc(e[1]) + ' <small style="opacity:.6">#' + e[0] + ' · ' + e[2] + ' taps</small></li>'; }).join('') || '<li style="opacity:.5">—</li>';
+      } else if (m.t === 'ack') { $('msg').textContent = m.ok ? '✓ 已执行' : '✗ ' + m.msg; setTimeout(function () { $('msg').textContent = ''; }, 3500); }
+    }
+  });
+  function fill(c) {
+    if (!c || st.filled) return; st.filled = true;
+    $('c-title').value = c.title; $('c-titleCn').value = c.titleCn; $('c-stage').value = c.stage; $('c-stageCn').value = c.stageCn;
+    $('c-dur').value = c.durationSec; $('c-tpl').value = c.tapsPerLap; $('c-cps').value = c.maxCps;
+  }
+  function upd() {
+    $('phase').textContent = PH[st.phase] || st.phase;
+    var busy = st.phase === 'countdown' || st.phase === 'racing';
+    $('b-start').disabled = busy; $('b-abort').disabled = !busy; $('b-new').disabled = busy; $('b-save').disabled = busy;
+    $('b-bots').disabled = busy; $('b-clr').disabled = busy;
+  }
+  function cmd(o) { o.t = 'cmd'; api.send(o); }
+  function login() { pw = $('pw').value; sessionStorage.setItem('tr_pw', pw); api.send({ role: 'host', pw: pw, t: 'hello' }); }
+  $('loginbtn').onclick = login; $('pw').onkeydown = function (e) { if (e.key === 'Enter') login(); };
+  $('b-start').onclick = function () { cmd({ a: 'start' }); };
+  $('b-abort').onclick = function () { if (confirm('确定中止当前比赛？Abort the race?')) cmd({ a: 'abort' }); };
+  $('b-reset').onclick = function () { cmd({ a: 'reset' }); };
+  $('b-new').onclick = function () { if (confirm('将清空所有玩家，大家需要重新扫码。确定吗？\nThis removes ALL players. Continue?')) cmd({ a: 'newgame' }); };
+  $('b-bots').onclick = function () { cmd({ a: 'bots', n: +$('bn').value }); };
+  $('b-clr').onclick = function () { cmd({ a: 'clearbots' }); };
+  $('b-save').onclick = function () {
+    cmd({ a: 'config', config: { title: $('c-title').value, titleCn: $('c-titleCn').value, stage: $('c-stage').value, stageCn: $('c-stageCn').value,
+      durationSec: +$('c-dur').value, tapsPerLap: +$('c-tpl').value, maxCps: +$('c-cps').value } });
+  };
+  setInterval(function () { $('s-time').textContent = st.phase === 'racing' ? TR.fmtTime(st.endAt - api.now()) : '-'; }, 250);
+
+  var base = location.origin;
+  $('l-screen').href = base + '/screen'; $('l-play').href = base + '/';
+  $('l-csv').onclick = function (e) { e.preventDefault(); location.href = '/results.csv?pw=' + encodeURIComponent(pw); };
+  $('qr').innerHTML = QR.toSvg(base + '/', { margin: 0 });
+  $('joinurl').textContent = '玩家扫码入口：' + base + '/';
+  upd();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b1a">
+<title>TAP RUSH 点击狂飙</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b1a; color: #fff;
+    font-family: "Arial Black", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  body { background: radial-gradient(120% 80% at 50% 0%, #3a1030 0%, #14102a 45%, #07070f 100%); }
+  .view { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom); text-align: center; }
+  .view.on { display: flex; }
+  .brand { font-style: italic; font-weight: 900; letter-spacing: -1px; font-size: 44px; line-height: 1;
+    text-shadow: 0 0 24px rgba(255, 40, 70, .55); }
+  .brand small { display: block; font-size: 15px; letter-spacing: 6px; opacity: .8; margin-top: 8px; font-style: normal; font-weight: 700; }
+  .stripe { width: 180px; height: 8px; margin: 18px auto 26px; border-radius: 2px;
+    background: repeating-linear-gradient(90deg, #e10600 0 16px, #fff 16px 32px); }
+  input { width: 100%; max-width: 320px; font-size: 22px; padding: 16px 18px; border-radius: 14px; border: 2px solid #ffffff33;
+    background: #ffffff14; color: #fff; text-align: center; outline: none; font-family: inherit; -webkit-user-select: text; user-select: text; }
+  input:focus { border-color: #ff3b4e; }
+  .btn { margin-top: 18px; width: 100%; max-width: 320px; padding: 18px; font-size: 22px; font-weight: 900; border: 0; border-radius: 14px;
+    background: linear-gradient(180deg, #ff3b4e, #d90a22); color: #fff; font-family: inherit; box-shadow: 0 8px 24px #e1060055; }
+  .btn:active { transform: translateY(2px); }
+  .hint { opacity: .7; font-size: 14px; margin-top: 14px; font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif; font-weight: 500; line-height: 1.6; }
+  .big { font-size: 30px; font-weight: 900; line-height: 1.25; }
+  .car { display: inline-block; margin: 14px 0; padding: 8px 20px; border-radius: 40px; background: #ffffff14; border: 1px solid #ffffff30; font-size: 18px; }
+  .car b { color: #ff3b4e; font-size: 22px; }
+  .dots::after { content: ''; animation: dots 1.4s steps(4) infinite; }
+  @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+  /* 发车灯 */
+  .lights { display: flex; gap: 12px; margin: 22px 0; }
+  .lights i { width: 46px; height: 46px; border-radius: 50%; background: #2a1118; border: 3px solid #000; box-shadow: inset 0 0 8px #000; transition: .08s; }
+  .lights i.on { background: #ff1a1a; box-shadow: 0 0 22px #ff1a1a, inset 0 0 10px #ff8a8a; }
+  .cdnum { font-size: 120px; font-style: italic; font-weight: 900; line-height: 1; }
+
+  /* 比赛中 */
+  #race { justify-content: flex-start; padding: 0; }
+  .hud { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; }
+  .hud > div { text-align: center; flex: 1; }
+  .hud .lab { font-size: 12px; letter-spacing: 2px; opacity: .65; font-weight: 700; }
+  .hud .val { font-size: 34px; font-weight: 900; font-style: italic; line-height: 1.1; }
+  .hud .val.red { color: #ff3b4e; }
+  .lapbar { width: calc(100% - 32px); height: 14px; border-radius: 8px; background: #ffffff1f; overflow: hidden; position: relative; }
+  .lapbar div { height: 100%; width: 0; background: repeating-linear-gradient(90deg, #ff3b4e 0 12px, #ff6b79 12px 24px); }
+  #pad { flex: 1; width: calc(100% - 24px); margin: 14px 12px calc(env(safe-area-inset-bottom) + 14px); border-radius: 28px; position: relative; overflow: hidden;
+    background: radial-gradient(100% 70% at 50% 40%, #ff3b4e 0%, #b00a1c 55%, #6a0612 100%); border: 3px solid #ffffff55;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none;
+    box-shadow: 0 0 40px #e1060066, inset 0 0 60px #00000055; }
+  #pad.hit { background: radial-gradient(100% 70% at 50% 40%, #ff6475 0%, #d11027 55%, #7d0716 100%); }
+  #pad .tap { font-size: 84px; font-style: italic; font-weight: 900; letter-spacing: -2px; text-shadow: 0 6px 0 #00000055; pointer-events: none; }
+  #pad .cnt { font-size: 22px; opacity: .85; margin-top: 8px; pointer-events: none; }
+  .ripple { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 4px solid #fff; opacity: .9;
+    pointer-events: none; animation: rip .45s ease-out forwards; }
+  @keyframes rip { to { transform: scale(2.6); opacity: 0; } }
+
+  /* 结果 */
+  .rank { font-size: 110px; font-style: italic; font-weight: 900; line-height: 1; color: #ffd24a; text-shadow: 0 0 30px #ffb30088; }
+  .rank.r1 { color: #ffd24a; } .rank.r2 { color: #dfe3ea; } .rank.r3 { color: #e0a070; }
+  .stat { display: flex; gap: 14px; margin-top: 20px; }
+  .stat div { background: #ffffff14; border: 1px solid #ffffff30; border-radius: 14px; padding: 12px 18px; min-width: 96px; }
+  .stat b { display: block; font-size: 28px; } .stat span { font-size: 12px; opacity: .7; letter-spacing: 1px; font-weight: 700; }
+  #conn { position: fixed; top: 0; left: 0; right: 0; background: #b45309; color: #fff; text-align: center; font-size: 13px; padding: 4px;
+    display: none; z-index: 9; font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
+</style>
+</head>
+<body>
+<div id="conn">连接中… Reconnecting…</div>
+
+<!-- 加入 -->
+<div class="view" id="v-join">
+  <div class="brand"><span id="j-title">TAP RUSH</span><small id="j-sub">点击狂飙</small></div>
+  <div class="stripe"></div>
+  <input id="name" maxlength="12" placeholder="你的昵称 Your nickname" autocomplete="off" autocapitalize="off">
+  <button class="btn" id="go">加入比赛 JOIN</button>
+  <div class="hint">最多 12 个字 · Max 12 characters</div>
+</div>
+
+<!-- 等待 -->
+<div class="view" id="v-wait">
+  <div class="brand"><span class="t">TAP RUSH</span><small class="s">点击狂飙</small></div>
+  <div class="stripe"></div>
+  <div class="big">你已加入！<br>You're in!</div>
+  <div class="car">车号 CAR <b id="w-no">#1</b> · <span id="w-name"></span></div>
+  <div class="hint">等待主持人发车<span class="dots"></span><br>Waiting for the race to start<br>
+    <span id="w-total"></span></div>
+</div>
+
+<!-- 倒计时 -->
+<div class="view" id="v-cd">
+  <div class="big">准备！ GET READY</div>
+  <div class="lights"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="cdnum" id="cd-num">5</div>
+  <div class="hint">灯灭即出发，用力点屏幕！<br>Lights out — tap as fast as you can!</div>
+</div>
+
+<!-- 比赛 -->
+<div class="view" id="v-race">
+  <div class="hud">
+    <div><div class="lab">名次 POS</div><div class="val red" id="r-pos">-</div></div>
+    <div><div class="lab">圈数 LAP</div><div class="val" id="r-lap">0</div></div>
+    <div><div class="lab">剩余 TIME</div><div class="val" id="r-time">00:00</div></div>
+  </div>
+  <div class="lapbar"><div id="r-bar"></div></div>
+  <div id="pad"><div class="tap">TAP!</div><div class="cnt"><span id="r-taps">0</span> 次 taps</div></div>
+</div>
+
+<!-- 结束 -->
+<div class="view" id="v-end">
+  <div class="hint" style="margin:0 0 6px">比赛结束 · FINISH</div>
+  <div class="rank" id="e-rank">P1</div>
+  <div class="hint" id="e-of" style="margin-top:6px"></div>
+  <div class="stat">
+    <div><b id="e-taps">0</b><span>点击 TAPS</span></div>
+    <div><b id="e-laps">0</b><span>圈数 LAPS</span></div>
+    <div><b id="e-best">-</b><span>最快圈 BEST</span></div>
+  </div>
+  <div class="hint" style="margin-top:28px">看大屏幕看最终排名！<br>Check the big screen for the final standings</div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  var me = { id: store.get('tr_id'), name: store.get('tr_name') || '', no: 0 };
+  var st = { phase: 'lobby', cfg: { tapsPerLap: 25, title: 'TAP RUSH', titleCn: '点击狂飙' }, endAt: 0, cdEnd: 0, startAt: 0,
+             taps: 0, pending: 0, rank: 0, laps: 0, total: 0, joined: false, wantJoin: false };
+
+  var api = TR.connect({
+    hello: function () { return { role: 'player', id: me.id || undefined, name: me.name || undefined }; },
+    onOpen: function () { $('conn').style.display = 'none'; },
+    onClose: function () { $('conn').style.display = 'block'; },
+    onMsg: onMsg
+  });
+
+  function show(id) {
+    var vs = document.querySelectorAll('.view');
+    for (var i = 0; i < vs.length; i++) vs[i].classList.toggle('on', vs[i].id === id);
+  }
+  function applyBrand() {
+    $('j-title').textContent = st.cfg.title; $('j-sub').textContent = st.cfg.titleCn;
+    var ts = document.querySelectorAll('.brand .t'), ss = document.querySelectorAll('.brand .s');
+    for (var i = 0; i < ts.length; i++) ts[i].textContent = st.cfg.title;
+    for (i = 0; i < ss.length; i++) ss[i].textContent = st.cfg.titleCn;
+    document.title = st.cfg.title + ' ' + st.cfg.titleCn;
+  }
+
+  function onMsg(m) {
+    if (m.t === 'need_name') { st.joined = false; render(); return; }
+    if (m.t === 'welcome') {
+      me.id = m.id; me.no = m.no; me.name = m.name; st.joined = true;
+      store.set('tr_id', m.id); store.set('tr_name', m.name);
+      $('w-no').textContent = '#' + m.no; $('w-name').textContent = m.name;
+      render(); return;
+    }
+    if (m.t === 'kicked') { me.id = null; store.set('tr_id', ''); st.joined = false; render(); return; }
+    if (m.t === 'full') { alert('人数已满 / Room is full'); return; }
+    if (m.t === 'phase') {
+      var prev = st.phase;
+      st.phase = m.phase; st.cfg = m.config; st.endAt = m.endAt; st.cdEnd = m.countdownEnd; st.startAt = m.startAt;
+      if (m.phase === 'countdown' || (m.phase === 'lobby' && prev !== 'lobby')) { st.taps = 0; st.pending = 0; st.rank = 0; st.laps = 0; }
+      applyBrand(); render(); return;
+    }
+    if (m.t === 'me') {
+      st.rank = m.r; st.total = m.n; st.laps = m.l;
+      if (m.k < st.taps - 30 || m.k > st.taps) st.taps = m.k; // 以服务器为准（被限速时回拉）
+      return;
+    }
+    if (m.t === 'final') {
+      var r = m.r;
+      $('e-rank').textContent = 'P' + r;
+      $('e-rank').className = 'rank' + (r <= 3 ? ' r' + r : '');
+      $('e-of').textContent = '共 ' + m.n + ' 位车手 · out of ' + m.n + ' drivers';
+      $('e-taps').textContent = m.k; $('e-laps').textContent = m.l;
+      $('e-best').textContent = m.best ? m.best.toFixed(2) + 's' : '-';
+      return;
+    }
+  }
+
+  function render() {
+    if (!st.joined) { show('v-join'); return; }
+    if (st.phase === 'lobby') { show('v-wait'); $('w-total').textContent = st.total ? '已有 ' + st.total + ' 人加入 · ' + st.total + ' joined' : ''; }
+    else if (st.phase === 'countdown') show('v-cd');
+    else if (st.phase === 'racing') show('v-race');
+    else show('v-end');
+    if (st.phase === 'racing') wake();
+  }
+
+  // 每帧刷新倒计时与 HUD（用服务器时间）
+  var lights = document.querySelectorAll('.lights i');
+  function frameLoop() {
+    var t = api.now();
+    if (st.phase === 'countdown') {
+      var left = st.cdEnd - t, secs = Math.ceil(left / 1000);
+      // 总倒计时 6 秒：每秒亮一盏灯，最后一秒灯全亮，熄灭即出发
+      var elapsed = 6000 - left, n = Math.max(0, Math.min(5, Math.floor(elapsed / 1000)));
+      $('cd-num').textContent = left > 0 ? (n >= 5 ? '' : 5 - n) : 'GO!';
+      for (var i = 0; i < 5; i++) lights[i].classList.toggle('on', i < n && left > 0);
+    } else if (st.phase === 'racing') {
+      var tl = st.endAt - t;
+      $('r-time').textContent = TR.fmtTime(tl);
+      $('r-pos').textContent = st.rank ? 'P' + st.rank : '-';
+      var tpl = st.cfg.tapsPerLap;
+      $('r-lap').textContent = Math.floor(st.taps / tpl);
+      $('r-bar').style.width = ((st.taps % tpl) / tpl * 100) + '%';
+      $('r-taps').textContent = st.taps;
+    }
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+
+  // 点击：每个手指一次 pointerdown
+  var pad = $('pad');
+  pad.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (st.phase !== 'racing' || api.now() < st.startAt) return;
+    st.taps++; st.pending++;
+    if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* ignore */ } }
+    var r = pad.getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'ripple'; d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
+    pad.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 460);
+    pad.classList.add('hit'); setTimeout(function () { pad.classList.remove('hit'); }, 40);
+  }, { passive: false });
+  ['contextmenu', 'gesturestart', 'dblclick'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+
+  // 批量上报
+  setInterval(function () {
+    if (st.pending > 0 && st.phase === 'racing') { api.send({ t: 'tap', n: st.pending }); st.pending = 0; }
+  }, 100);
+
+  // 加入
+  function join() {
+    var v = $('name').value.trim();
+    if (!v) { $('name').focus(); return; }
+    me.name = v; me.id = null;
+    api.send({ t: 'hello', role: 'player', name: v });
+    $('name').blur();
+  }
+  $('go').addEventListener('click', join);
+  $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') join(); });
+  if (me.name) $('name').value = me.name;
+
+  // 保持亮屏
+  var lock = null;
+  function wake() { try { if (navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {}); } catch (e) { /* ignore */ } }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && st.phase === 'racing') wake(); });
+
+  show('v-join');
+})();
+</script>
+</body>
+</html>

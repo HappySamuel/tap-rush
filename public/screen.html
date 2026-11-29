@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAP RUSH 大屏 Screen</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none;
+    font-family: "Arial Black", "Arial Narrow", Impact, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; color: #fff; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden;
+    background:
+      radial-gradient(900px 500px at 15% 0%, #5a1250aa 0%, transparent 70%),
+      radial-gradient(900px 600px at 95% 100%, #0f2a6acc 0%, transparent 70%),
+      linear-gradient(180deg, #170f2e 0%, #0b0a1c 100%); }
+  .it { font-style: italic; }
+  .cjk { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-style: normal; font-weight: 700; }
+
+  /* ---------- 顶栏 ---------- */
+  #head { position: absolute; left: 0; top: 0; width: 1920px; height: 160px; }
+  .box { position: absolute; background: #0b0b1ecc; border: 2px solid #ffffff22; border-radius: 16px; }
+  #drivers { left: 40px; top: 36px; width: 330px; height: 92px; display: flex; align-items: center; padding: 0 24px; gap: 18px;
+    border-color: #ff3b4e66; box-shadow: 0 0 24px #ff3b4e22 inset; }
+  #drivers .ic { font-size: 40px; }
+  #drivers .lab { font-size: 15px; letter-spacing: 3px; opacity: .7; }
+  #drivers .num { font-size: 54px; line-height: 1; }
+  #title { position: absolute; left: 480px; width: 960px; top: 6px; text-align: center; }
+  #title .t { font-size: 108px; line-height: 1.05; letter-spacing: -2px; text-shadow: 0 0 40px #ff3b4e88, 0 6px 0 #0006;
+    background: linear-gradient(180deg, #fff 30%, #c9d6ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #title .tc { display: inline-block; font-size: 52px; margin-left: 26px; color: #ff6b79; vertical-align: 6px; letter-spacing: 4px; }
+  #title .sub { font-size: 20px; letter-spacing: 12px; opacity: .85; margin-top: -4px; }
+  #stagebox { right: 40px; top: 20px; width: 440px; height: 64px; padding: 6px 18px; display: flex; align-items: center; gap: 14px; }
+  #stagebox .s1 { font-size: 24px; line-height: 1.1; } #stagebox .s2 { font-size: 13px; letter-spacing: 2px; opacity: .65; }
+  #timebox { right: 40px; top: 92px; width: 440px; height: 62px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; }
+  #timebox .lab { font-size: 18px; letter-spacing: 2px; color: #7fb0ff; line-height: 1.15; }
+  #timebox .tm { font-size: 56px; letter-spacing: 1px; color: #5bd1ff; text-shadow: 0 0 20px #5bd1ff88; font-variant-numeric: tabular-nums; }
+  #timebox.warn .tm { color: #ff3b4e; text-shadow: 0 0 20px #ff3b4eaa; animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+
+  /* ---------- 左：实时排名 ---------- */
+  #rank { left: 40px; top: 180px; width: 580px; height: 790px; padding: 0; overflow: hidden; }
+  #rank .hd { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
+    background: linear-gradient(90deg, #7a0f2a, #3a1450); border-bottom: 2px solid #ff3b4e55; }
+  #rank .hd .a { font-size: 26px; } #rank .hd .p { font-size: 22px; color: #ffd24a; }
+  #rows { padding: 8px 12px; }
+  .row { height: 72px; margin: 4px 0; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-radius: 12px;
+    background: #ffffff0d; border: 1px solid #ffffff10; }
+  .row .pos { width: 52px; height: 48px; border-radius: 8px; background: #ffffff14; display: flex; align-items: center; justify-content: center; font-size: 28px; flex: none; }
+  .row.p1 .pos { background: linear-gradient(180deg, #ffe27a, #d39a0f); color: #3b2500; }
+  .row.p2 .pos { background: linear-gradient(180deg, #f3f5fa, #a9b0bf); color: #20242c; }
+  .row.p3 .pos { background: linear-gradient(180deg, #f0b98a, #b5703a); color: #321a08; }
+  .row .av { width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 16px;
+    border: 2px solid #fff8; color: #fff; text-shadow: 0 1px 2px #0008; }
+  .row .nm { flex: 1; font-size: 28px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-family: "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .row .lp { text-align: right; flex: none; } .row .lp b { font-size: 30px; display: block; line-height: 1; } .row .lp span { font-size: 14px; letter-spacing: 1px; opacity: .6; }
+  .row .tp { font-size: 12px; opacity: .55; display: block; }
+
+  /* ---------- 赛道 ---------- */
+  #track { left: 660px; top: 180px; width: 1220px; height: 790px; overflow: hidden; z-index: 1; }
+  #track .rail { position: absolute; left: 0; top: 0; width: 100%; height: 22px;
+    background: repeating-linear-gradient(90deg, #e10600 0 40px, #fff 40px 80px); opacity: .95; }
+  #track .rail.b { top: auto; bottom: 0; }
+  #lanes { position: absolute; left: 60px; top: 34px; width: 1110px; height: 726px; }
+  .lane { position: absolute; left: 0; width: 100%; height: 1px; background: #ffffff18; }
+  #fin { position: absolute; right: 18px; top: 22px; bottom: 22px; width: 36px;
+    background: conic-gradient(#fff 25%, #111 0 50%, #fff 0 75%, #111 0) 0 0 / 18px 18px; opacity: .9; border-radius: 3px; }
+  #startline { position: absolute; left: 50px; top: 22px; bottom: 22px; width: 4px; background: #ffffff55; }
+  #cars { position: absolute; left: 0; top: 0; }
+  .car { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform .28s linear; will-change: transform; }
+  .car .dot { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; border: 3px solid #fffd; box-shadow: 0 0 12px #000a; }
+  .car .lb { position: absolute; left: 24px; top: -15px; font-size: 22px; white-space: nowrap; text-shadow: 0 2px 4px #000, 0 0 8px #000; font-style: normal;
+    font-family: "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; display: flex; align-items: center; gap: 8px; }
+  .car .lb em { font-size: 14px; font-style: normal; opacity: .8; color: #ffd24a; }
+  .car.flip .lb { left: auto; right: 24px; flex-direction: row-reverse; }
+  .car.p1 .dot { background: #ffc92b !important; color: #3b2500; box-shadow: 0 0 22px #ffc92b; }
+  .car.p2 .dot { background: #dfe3ea !important; color: #20242c; } .car.p3 .dot { background: #e0a070 !important; color: #321a08; }
+  .car.p1 .lb { color: #ffe27a; }
+
+  /* ---------- 横幅 ---------- */
+  #banner { position: absolute; left: 50%; bottom: 56px; transform: translate(-50%, 30px); opacity: 0; transition: .25s; z-index: 500; pointer-events: none;
+    padding: 12px 38px; border-radius: 14px; font-size: 38px; white-space: nowrap; border: 3px solid #fff8; box-shadow: 0 10px 40px #000a; }
+  #banner.on { opacity: 1; transform: translate(-50%, 0); }
+  #banner.leader { background: linear-gradient(90deg, #14a84a, #7be07a); color: #04260f; }
+  #banner.fastest { background: linear-gradient(90deg, #1257ff, #3fa0ff); }
+  #banner.final10 { background: linear-gradient(90deg, #e10600, #ff5a4d); }
+  #banner.go { background: linear-gradient(90deg, #14a84a, #7be07a); color: #04260f; font-size: 56px; }
+
+  /* ---------- 底栏 ---------- */
+  #foot { position: absolute; left: 40px; top: 990px; width: 1840px; height: 70px; display: flex; align-items: center; gap: 28px; padding: 0 26px; }
+  #foot .bt { font-size: 24px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #foot .bt b { color: #ffd24a; } #foot .bt .vs { opacity: .6; margin: 0 10px; font-size: 18px; }
+  #foot .gp { font-size: 20px; color: #7fb0ff; margin-left: 14px; }
+  #foot .pr { width: 600px; } #foot .pr .l { font-size: 13px; letter-spacing: 2px; opacity: .65; display: flex; justify-content: space-between; }
+  #pbar { height: 14px; border-radius: 8px; background: #ffffff1f; overflow: hidden; margin-top: 4px; }
+  #pbar div { height: 100%; width: 0%; background: linear-gradient(90deg, #1257ff, #5bd1ff); }
+  #foot .lap { font-size: 34px; color: #5bd1ff; min-width: 190px; text-align: right; }
+
+  /* ---------- 覆盖层 ---------- */
+  .ov { position: absolute; left: 0; top: 160px; width: 1920px; height: 920px; z-index: 20; display: none; }
+  .ov.on { display: block; }
+  #ov-lobby { background: linear-gradient(180deg, #120c26, #0b0a1c); }
+  #qrcard { position: absolute; left: 150px; top: 70px; width: 640px; text-align: center; }
+  #qrimg { width: 560px; height: 560px; margin: 0 auto; background: #fff; border-radius: 28px; padding: 18px; box-shadow: 0 0 60px #ff3b4e55, 0 0 0 6px #ff3b4e; }
+  #qrimg svg { width: 100%; height: 100%; display: block; }
+  #qrcard .scan { font-size: 54px; margin-top: 30px; } #qrcard .scan2 { font-size: 24px; letter-spacing: 8px; opacity: .8; margin-top: 4px; }
+  #qrcard .url { margin-top: 18px; font-size: 30px; color: #5bd1ff; font-family: Arial, sans-serif; font-style: normal; word-break: break-all; }
+  #warn { margin-top: 14px; font-size: 20px; color: #ffcf5a; display: none; line-height: 1.5; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-style: normal; font-weight: 700; }
+  #joined { position: absolute; left: 900px; top: 80px; width: 900px; }
+  #joined .lab { font-size: 34px; letter-spacing: 6px; opacity: .85; }
+  #joined .n { font-size: 260px; line-height: 1.05; color: #ffd24a; text-shadow: 0 0 60px #ffb30066; font-variant-numeric: tabular-nums; }
+  #joined .u { font-size: 30px; opacity: .8; margin-top: -10px; }
+  #chips { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 12px; max-width: 880px; }
+  .chip { padding: 10px 22px; font-size: 26px; border-radius: 40px; background: #ffffff18; border: 1px solid #ffffff33; font-style: normal;
+    font-family: "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; animation: pop .4s ease-out; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+  #ov-cd { background: radial-gradient(900px 600px at 50% 45%, #2a0d1a, #07071a); text-align: center; }
+  #ov-cd .g { margin-top: 140px; font-size: 70px; } #ov-cd .g2 { font-size: 30px; letter-spacing: 12px; opacity: .8; }
+  #bigl { display: flex; gap: 40px; justify-content: center; margin: 70px 0 50px; }
+  #bigl i { width: 150px; height: 150px; border-radius: 50%; background: #2a0d14; border: 8px solid #000; box-shadow: inset 0 0 20px #000; transition: background .08s; }
+  #bigl i.on { background: #ff1414; box-shadow: 0 0 80px #ff1414, inset 0 0 30px #ff9a9a; }
+  #cdn { font-size: 150px; line-height: 1; }
+
+  #ov-end { background: radial-gradient(900px 600px at 30% 40%, #3a1450, #0b0a1c); }
+  #ov-end .tt { position: absolute; left: 0; width: 1100px; top: 28px; text-align: center; font-size: 76px; color: #fff; }
+  #ov-end .tt2 { position: absolute; left: 0; width: 1100px; top: 118px; text-align: center; font-size: 26px; letter-spacing: 8px; opacity: .8; }
+  .pod { position: absolute; bottom: 130px; width: 270px; text-align: center; }
+  .pod .who { font-size: 38px; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal;
+    font-family: "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  .pod .tp { font-size: 20px; opacity: .75; margin-bottom: 10px; font-style: normal; font-family: Arial, sans-serif; }
+  .pod .blk { border-radius: 14px 14px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 14px; font-size: 100px; color: #0006; }
+  .pod.p1 { left: 415px; } .pod.p1 .blk { height: 330px; background: linear-gradient(180deg, #ffe27a, #b7800a); }
+  .pod.p2 { left: 115px; } .pod.p2 .blk { height: 230px; background: linear-gradient(180deg, #f3f5fa, #8b92a3); }
+  .pod.p3 { left: 715px; } .pod.p3 .blk { height: 170px; background: linear-gradient(180deg, #f0b98a, #94582a); }
+  #classif { position: absolute; left: 1180px; top: 50px; width: 680px; }
+  #classif .hd { font-size: 28px; padding: 12px 20px; background: linear-gradient(90deg, #7a0f2a, #3a1450); border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; }
+  #classif .r { display: flex; gap: 16px; align-items: center; padding: 0 20px; height: 66px; font-size: 28px; background: #ffffff0d; border-bottom: 1px solid #ffffff14; }
+  #classif .r b { width: 60px; color: #ffd24a; } #classif .r .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal;
+    font-family: "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; } #classif .r .k { font-size: 22px; opacity: .75; font-family: Arial, sans-serif; font-style: normal; }
+  #confetti { position: absolute; left: 0; top: 0; width: 1920px; height: 920px; pointer-events: none; }
+  #conn { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #b45309; padding: 4px 22px; font-size: 18px; border-radius: 0 0 10px 10px; z-index: 99; display: none; font-family: sans-serif; font-style: normal; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="conn">连接中 Reconnecting…</div>
+
+  <div id="head">
+    <div class="box it" id="drivers"><div class="ic">🏎</div><div><div class="lab">DRIVERS <span class="cjk">车手</span></div><div class="num" id="drv">0</div></div></div>
+    <div id="title" class="it"><div class="t"><span id="ttl">TAP RUSH</span><span class="tc cjk" id="ttlc">点击狂飙</span></div><div class="sub">LIVE RACE · <span class="cjk">实时赛况</span></div></div>
+    <div class="box it" id="stagebox"><div class="s1"><span id="stg">GRAND FINAL</span> <span class="cjk" id="stgc">总决赛</span><div class="s2" id="stg2">1 MIN RACE</div></div></div>
+    <div class="box it" id="timebox"><div class="lab">TIME LEFT<br><span class="cjk" style="font-size:16px">剩余时间</span></div><div class="tm" id="tm">01:00</div></div>
+  </div>
+
+  <div class="box it" id="rank">
+    <div class="hd"><div class="a">LIVE RANKING <span class="cjk">实时排名</span></div><div class="p" id="pg">P1–10</div></div>
+    <div id="rows"></div>
+  </div>
+
+  <div class="box" id="track">
+    <div class="rail"></div><div class="rail b"></div>
+    <div id="startline"></div><div id="fin"></div>
+    <div id="lanes"></div>
+    <div id="cars"></div>
+    <div id="banner" class="it"></div>
+  </div>
+
+  <div class="box it" id="foot">
+    <div class="bt" id="battle">BATTLE FOR P1 <span class="cjk">争夺第一</span></div>
+    <div class="pr"><div class="l"><span>RACE TIME <span class="cjk">比赛进度</span></span><span id="pct">0%</span></div><div id="pbar"><div></div></div></div>
+    <div class="lap" id="lapbox">LAP 1</div>
+  </div>
+
+  <!-- 大厅：扫码加入 -->
+  <div class="ov it" id="ov-lobby">
+    <div id="qrcard">
+      <div id="qrimg"></div>
+      <div class="scan cjk">扫码加入比赛</div><div class="scan2">SCAN TO JOIN</div>
+      <div class="url" id="joinurl"></div>
+      <div id="warn"></div>
+    </div>
+    <div id="joined">
+      <div class="lab">已加入 · JOINED</div>
+      <div class="n" id="jn">0</div>
+      <div class="u cjk">位车手 · drivers on the grid</div>
+      <div id="chips"></div>
+    </div>
+  </div>
+
+  <!-- 倒计时 -->
+  <div class="ov it" id="ov-cd">
+    <div class="g cjk">准备！</div><div class="g2">GET READY</div>
+    <div id="bigl"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="cdn">5</div>
+  </div>
+
+  <!-- 结果 -->
+  <div class="ov it" id="ov-end">
+    <canvas id="confetti" width="1920" height="920"></canvas>
+    <div class="tt">RACE RESULT <span class="cjk" style="color:#ffd24a">比赛结果</span></div>
+    <div class="tt2">CHEQUERED FLAG · <span class="cjk">格子旗</span></div>
+    <div class="pod p2"><div class="tp" id="pk2"></div><div class="who" id="pn2"></div><div class="blk">2</div></div>
+    <div class="pod p1"><div class="tp" id="pk1"></div><div class="who" id="pn1"></div><div class="blk">1</div></div>
+    <div class="pod p3"><div class="tp" id="pk3"></div><div class="who" id="pn3"></div><div class="blk">3</div></div>
+    <div id="classif"><div class="hd"><span>CLASSIFICATION <span class="cjk">最终排名</span></span><span class="cjk" id="cl-n"></span></div><div id="cl-rows"></div></div>
+  </div>
+</div>
+
+<script src="/qr.js"></script>
+<script src="/common.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = TR.esc;
+
+  // ---- 自适应缩放（1920×1080 画布）
+  var stage = $('stage');
+  function fit() {
+    var s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = 'translate(' + ((innerWidth - 1920 * s) / 2) + 'px,' + ((innerHeight - 1080 * s) / 2) + 'px) scale(' + s + ')';
+  }
+  addEventListener('resize', fit); fit();
+  document.addEventListener('keydown', function (e) { if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } });
+
+  var st = { phase: 'lobby', cfg: { title: 'TAP RUSH', titleCn: '点击狂飙', stage: 'GRAND FINAL', stageCn: '总决赛', durationSec: 60, tapsPerLap: 25, maxCps: 14 },
+             endAt: 0, cdEnd: 0, startAt: 0, top: [], total: 0, fastest: null, recent: [] };
+
+  var api = TR.connect({
+    hello: { role: 'screen' },
+    onOpen: function () { $('conn').style.display = 'none'; },
+    onClose: function () { $('conn').style.display = 'block'; },
+    onMsg: function (m) {
+      if (m.t === 'phase') {
+        var prev = st.phase;
+        st.phase = m.phase; st.cfg = m.config; st.endAt = m.endAt; st.cdEnd = m.countdownEnd; st.startAt = m.startAt;
+        applyCfg(); setOverlay();
+        if (m.phase === 'finished' && prev !== 'finished') buildEnd();
+        if (m.phase === 'lobby' || m.phase === 'countdown') { clearCars(); st.top = []; st.fastest = null; renderRank(); renderFoot(); }
+      } else if (m.t === 'snap') {
+        st.top = m.top; st.total = m.total; st.fastest = m.fastest; if (m.recent) st.recent = m.recent;
+        $('drv').textContent = m.total; $('jn').textContent = m.total;
+        if (st.phase === 'lobby') renderChips();
+        if (st.phase === 'racing' || st.phase === 'finished') { renderTrack(); renderRank(); renderFoot(); }
+        if (st.phase === 'finished') buildEnd();
+        (m.ev || []).forEach(handleEvent);
+      }
+    }
+  });
+
+  function applyCfg() {
+    var c = st.cfg;
+    $('ttl').textContent = c.title; $('ttlc').textContent = c.titleCn;
+    $('stg').textContent = c.stage; $('stgc').textContent = c.stageCn;
+    var d = c.durationSec;
+    $('stg2').textContent = (d % 60 === 0 ? (d / 60) + ' MIN' : d + ' SEC') + ' RACE · TOP 22 ON TRACK';
+    document.title = c.title + ' ' + c.titleCn + ' — Screen';
+  }
+  function setOverlay() {
+    $('ov-lobby').classList.toggle('on', st.phase === 'lobby');
+    $('ov-cd').classList.toggle('on', st.phase === 'countdown');
+    $('ov-end').classList.toggle('on', st.phase === 'finished');
+    if (st.phase === 'finished') startConfetti(); else stopConfetti();
+  }
+
+  // ---- 二维码
+  function setupQr() {
+    var url = location.origin + '/';
+    $('qrimg').innerHTML = QR.toSvg(url, { margin: 0 });
+    $('joinurl').textContent = url.replace(/^https?:\/\//, '');
+    var h = location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') {
+      var w = $('warn'); w.style.display = 'block';
+      w.textContent = '⚠ 当前用 localhost 打开，手机扫不到。请改用电脑的局域网 IP 或公网地址打开本页。';
+    }
+  }
+  setupQr();
+
+  var chipsKey = '';
+  function renderChips() {
+    var key = st.recent.join('|'); if (key === chipsKey) return; chipsKey = key;
+    $('chips').innerHTML = st.recent.slice().reverse().map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join('');
+  }
+
+  // ---- 颜色
+  function colorOf(no) { return 'hsl(' + ((no * 47) % 360) + ',70%,45%)'; }
+
+  // ---- 赛道
+  var cars = {}, TRACKW = 1070, LANE = 33;
+  var carsEl = $('cars'), lanesEl = $('lanes');
+  carsEl.style.cssText = 'position:absolute;left:60px;top:34px';
+  (function () { var h = ''; for (var i = 0; i <= 22; i++) h += '<div class="lane" style="top:' + (i * LANE) + 'px"></div>'; lanesEl.innerHTML = h; })();
+  lanesEl.style.left = '60px';
+  function clearCars() { carsEl.innerHTML = ''; cars = {}; }
+  function renderTrack() {
+    var tpl = st.cfg.tapsPerLap, list = st.top.slice(0, 22), seen = {};
+    list.forEach(function (e, i) {
+      var no = e[0], name = e[1], taps = e[2];
+      seen[no] = 1;
+      var c = cars[no], fresh = false;
+      if (!c) {
+        var el = document.createElement('div'); el.className = 'car';
+        el.innerHTML = '<div class="dot" style="background:' + colorOf(no) + '">' + no + '</div><div class="lb"></div>';
+        carsEl.appendChild(el); c = cars[no] = { el: el, lb: el.querySelector('.lb'), x: 0, name: '', laps: -1 }; fresh = true;
+      }
+      var laps = Math.floor(taps / tpl), frac = (taps % tpl) / tpl, x = frac * TRACKW, y = i * LANE + LANE / 2;
+      var wrapped = !fresh && x < c.x - TRACKW * 0.4;
+      if (fresh || wrapped) c.el.style.transition = 'none';
+      c.el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      if (fresh || wrapped) { void c.el.offsetWidth; c.el.style.transition = ''; }
+      c.x = x;
+      c.el.style.zIndex = 100 - i;
+      c.el.className = 'car' + (frac > 0.7 ? ' flip' : '') + (i < 3 ? ' p' + (i + 1) : '');
+      if (c.name !== name || c.laps !== laps) { c.lb.innerHTML = esc(name) + ' <em>L' + laps + '</em>'; c.name = name; c.laps = laps; }
+    });
+    Object.keys(cars).forEach(function (no) { if (!seen[no]) { cars[no].el.remove(); delete cars[no]; } });
+  }
+
+  // ---- 左侧排名（每 5 秒翻页，最多前 30 名）
+  var rowsEl = $('rows');
+  function renderRank() {
+    var tl = st.top.slice(0, 30), pages = Math.max(1, Math.ceil(tl.length / 10));
+    var page = st.phase === 'racing' ? Math.floor(Date.now() / 5000) % pages : 0;
+    var from = page * 10, slice = tl.slice(from, from + 10), tpl = st.cfg.tapsPerLap, h = '';
+    $('pg').textContent = tl.length ? 'P' + (from + 1) + '–' + Math.min(tl.length, from + 10) : '';
+    slice.forEach(function (e, j) {
+      var rank = from + j + 1, laps = Math.floor(e[2] / tpl);
+      h += '<div class="row' + (rank <= 3 ? ' p' + rank : '') + '"><div class="pos it">' + rank + '</div>' +
+        '<div class="av" style="background:' + colorOf(e[0]) + '">' + e[0] + '</div><div class="nm">' + esc(e[1]) + '</div>' +
+        '<div class="lp it"><b>' + laps + '</b><span>LAPS <span class="cjk">圈</span></span></div></div>';
+    });
+    rowsEl.innerHTML = h;
+  }
+  setInterval(function () { if (st.phase === 'racing') renderRank(); }, 1000);
+
+  // ---- 底栏
+  function renderFoot() {
+    var t = st.top, tpl = st.cfg.tapsPerLap;
+    if (t.length >= 2 && st.phase !== 'lobby') {
+      var gap = t[0][2] - t[1][2];
+      $('battle').innerHTML = 'BATTLE FOR P1 <span class="cjk">争夺第一</span>：<b>' + esc(t[0][1]) + '</b><span class="vs">VS</span><b>' + esc(t[1][1]) + '</b><span class="gp">差 ' + gap + ' 次 gap ' + gap + '</span>';
+    } else if (t.length === 1) {
+      $('battle').innerHTML = 'LEADER <span class="cjk">领跑</span>：<b>' + esc(t[0][1]) + '</b>';
+    } else {
+      $('battle').innerHTML = 'BATTLE FOR P1 <span class="cjk">争夺第一</span>';
+    }
+    $('lapbox').textContent = 'LAP ' + (t.length ? Math.floor(t[0][2] / tpl) + 1 : 1);
+  }
+
+  // ---- 横幅
+  var bq = [], bBusy = false;
+  function handleEvent(ev) {
+    var h = null, cls = '';
+    if (ev.k === 'leader') { cls = 'leader'; h = 'NEW LEADER <span class="cjk">新领跑者</span> — ' + esc(ev.name); }
+    else if (ev.k === 'fastest') { cls = 'fastest'; h = 'FASTEST LAP <span class="cjk">最快圈速</span> — ' + esc(ev.name) + ' ' + ev.time.toFixed(2) + 's'; }
+    else if (ev.k === 'final10') { cls = 'final10'; h = 'FINAL 10 SECONDS <span class="cjk">最后 10 秒！</span>'; }
+    else if (ev.k === 'start') { cls = 'go'; h = 'GO! <span class="cjk">开跑！</span>'; }
+    if (!h) return;
+    if (bq.length > 3) bq.shift();
+    bq.push({ cls: cls, html: h }); pump();
+  }
+  function pump() {
+    if (bBusy || !bq.length) return;
+    var b = bq.shift(), el = $('banner'); bBusy = true;
+    el.className = 'it ' + b.cls; el.innerHTML = b.html; void el.offsetWidth; el.classList.add('on');
+    setTimeout(function () { el.classList.remove('on'); setTimeout(function () { bBusy = false; pump(); }, 280); }, b.cls === 'go' ? 1500 : 3200);
+  }
+
+  // ---- 结果
+  function buildEnd() {
+    var t = st.top, tpl = st.cfg.tapsPerLap;
+    [1, 2, 3].forEach(function (r) {
+      var e = t[r - 1];
+      $('pn' + r).textContent = e ? e[1] : ''; $('pk' + r).textContent = e ? e[2] + ' taps · ' + Math.floor(e[2] / tpl) + ' laps' : '';
+    });
+    $('cl-n').textContent = '共 ' + st.total + ' 人';
+    $('cl-rows').innerHTML = t.slice(0, 10).map(function (e, i) {
+      return '<div class="r it"><b>' + (i + 1) + '</b><span class="n">' + esc(e[1]) + '</span><span class="k">' + e[2] + ' taps · ' + Math.floor(e[2] / tpl) + ' laps</span></div>';
+    }).join('');
+  }
+
+  // ---- 计时器 / 倒计时灯（每帧，使用服务器时间）
+  var bl = document.querySelectorAll('#bigl i');
+  function loop() {
+    var t = api.now();
+    if (st.phase === 'racing') {
+      var left = st.endAt - t, dur = st.cfg.durationSec * 1000;
+      $('tm').textContent = TR.fmtTime(left);
+      $('timebox').classList.toggle('warn', left <= 10000 && dur > 15000);
+      var p = Math.max(0, Math.min(1, 1 - left / dur));
+      $('pbar').firstElementChild.style.width = (p * 100) + '%'; $('pct').textContent = Math.round(p * 100) + '%';
+    } else if (st.phase === 'finished') {
+      $('tm').textContent = '00:00'; $('timebox').classList.remove('warn');
+      $('pbar').firstElementChild.style.width = '100%'; $('pct').textContent = '100%';
+    } else {
+      $('tm').textContent = TR.fmtTime(st.cfg.durationSec * 1000); $('timebox').classList.remove('warn');
+      $('pbar').firstElementChild.style.width = '0%'; $('pct').textContent = '0%';
+    }
+    if (st.phase === 'countdown') {
+      var l = st.cdEnd - t, n = Math.max(0, Math.min(5, Math.floor((6000 - l) / 1000)));
+      for (var i = 0; i < 5; i++) bl[i].classList.toggle('on', i < n && l > 0);
+      $('cdn').textContent = l > 0 ? (n >= 5 ? '' : (5 - n)) : 'GO!';
+      if (n >= 5) $('cdn').textContent = '';
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ---- 彩带
+  var cf = { on: false, parts: [] };
+  function startConfetti() {
+    if (cf.on) return; cf.on = true; cf.parts = [];
+    var cols = ['#ffd24a', '#ff3b4e', '#5bd1ff', '#7be07a', '#fff', '#c77dff'];
+    for (var i = 0; i < 160; i++) cf.parts.push({ x: Math.random() * 1920, y: -Math.random() * 920, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 5,
+      s: 8 + Math.random() * 12, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % cols.length] });
+    var ctx = $('confetti').getContext('2d');
+    (function draw() {
+      if (!cf.on) return;
+      ctx.clearRect(0, 0, 1920, 920);
+      cf.parts.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.r += p.vr; if (p.y > 940) { p.y = -20; p.x = Math.random() * 1920; }
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      });
+      requestAnimationFrame(draw);
+    })();
+  }
+  function stopConfetti() { cf.on = false; }
+
+  applyCfg(); setOverlay(); renderRank(); renderFoot();
+})();
+</script>
+</body>
+</html>
