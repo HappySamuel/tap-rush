@@ -59,8 +59,8 @@
   for (var k = 0; k < lanes; k++) ovalLanes.push(stadium(CX, CY, A, R0 - laneW * k - laneW / 2));
 
   root.TRACKS = {
-    sepang: { id: 'sepang', kind: 'circuit', nameEn: 'SEPANG CIRCUIT', nameCn: '雪邦赛道（示意）', d: smooth(sepang), width: 40 },
-    singapore: { id: 'singapore', kind: 'circuit', nameEn: 'MARINA BAY STREET CIRCUIT', nameCn: '新加坡滨海湾街道赛道（示意）', d: rounded(singapore, 34), width: 36 },
+    sepang: { id: 'sepang', kind: 'circuit', nameEn: 'SEPANG CIRCUIT', nameCn: '雪邦赛道（示意）', d: smooth(sepang), width: 58 },
+    singapore: { id: 'singapore', kind: 'circuit', nameEn: 'MARINA BAY STREET CIRCUIT', nameCn: '新加坡滨海湾街道赛道（示意）', d: rounded(singapore, 34), width: 54 },
     oval: {
       id: 'oval', kind: 'oval', nameEn: 'STADIUM TRACK', nameCn: '体育场跑道', lanes: ovalLanes,
       outer: stadium(CX, CY, A, R0), infield: stadium(CX, CY, A, R0 - laneW * lanes),

@@ -80,17 +80,17 @@
   .car.p1 .lb { color: #ffe27a; }
 
   #circuit { position: absolute; left: 0; top: 0; width: 1220px; height: 790px; display: none; }
-  .ccar { transition: transform .28s linear; }
+  .ccar { }
   .ccar circle { stroke: #fff; stroke-width: 3; }
-  .ccar .cn { fill: #fff; font: 700 13px Arial, sans-serif; paint-order: stroke; stroke: #0007; stroke-width: 2px; }
-  .ccar .cl { fill: #fff; font: 700 22px "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; paint-order: stroke; stroke: #000; stroke-width: 5px; stroke-linejoin: round; }
-  .ccar.p1 .cl { fill: #ffe27a; }
+  .ccar .cn { fill: #fff; font: 800 16px Arial, sans-serif; paint-order: stroke; stroke: #0007; stroke-width: 2px; }
+  .cl { fill: #fff; font: 700 22px "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; paint-order: stroke; stroke: #000; stroke-width: 5px; stroke-linejoin: round; }
+  .cl.p1 { fill: #ffe27a; }
   #tname { position: absolute; left: 26px; top: 14px; font-size: 20px; letter-spacing: 3px; opacity: .8; z-index: 2; pointer-events: none; }
   /* ---------- 横幅 ---------- */
   #banner { position: absolute; left: 50%; bottom: 56px; transform: translate(-50%, 30px); opacity: 0; transition: .25s; z-index: 500; pointer-events: none;
     padding: 12px 38px; border-radius: 14px; font-size: 38px; white-space: nowrap; border: 3px solid #fff8; box-shadow: 0 10px 40px #000a; }
   #banner.on { opacity: 1; transform: translate(-50%, 0); }
-  #track.circ #banner { bottom: auto; top: 46%; transform: translate(-50%, -20px); }
+  #track.circ #banner { bottom: 10px; font-size: 30px; padding: 7px 30px; transform: translate(-50%, 20px); }
   #track.circ #banner.on { transform: translate(-50%, 0); }
   #banner.leader { background: linear-gradient(90deg, #14a84a, #7be07a); color: #04260f; }
   #banner.fastest { background: linear-gradient(90deg, #1257ff, #3fa0ff); }
@@ -342,11 +342,11 @@
   carsEl.style.cssText = 'position:absolute;left:60px;top:34px';
   (function () { var h = ''; for (var i = 0; i <= 22; i++) h += '<div class="lane" style="top:' + (i * LANE) + 'px"></div>'; lanesEl.innerHTML = h; })();
   lanesEl.style.left = '60px';
-  function clearCars() { carsEl.innerHTML = ''; cars = {}; if (cgroup) cgroup.innerHTML = ''; ccars = {}; }
+  function clearCars() { carsEl.innerHTML = ''; cars = {}; if (cgroup) cgroup.innerHTML = ''; if (lgroup) lgroup.innerHTML = ''; ccars = {}; zsig = ''; }
   function renderTrack() { if (curTrack === 'straight') renderLanes(); else renderCircuit(); }
 
   // ---- 赛道形状（SVG）：赛车沿路径移动
-  var NS = 'http://www.w3.org/2000/svg', curTrack = '', ccars = {}, pathEls = [], pathLens = [], cgroup = null;
+  var NS = 'http://www.w3.org/2000/svg', curTrack = '', ccars = {}, pathEls = [], pathLens = [], cgroup = null, lgroup = null;
   function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function setTrack(id) {
     if (!window.TRACKS || !TRACKS[id]) id = 'sepang';
@@ -383,45 +383,61 @@
       var ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
       svg.appendChild(svgEl('rect', { x: -4, y: -(T.width / 2 + 4), width: 8, height: T.width + 8, fill: 'url(#chk)', transform: 'translate(' + p0.x + ' ' + p0.y + ') rotate(' + ang + ')' }));
     }
-    cgroup = svgEl('g', {}); svg.appendChild(cgroup);
+    cgroup = svgEl('g', {}); svg.appendChild(cgroup); lgroup = svgEl('g', {}); svg.appendChild(lgroup);
   }
-  var OFFS = [0, 12, -12, 17, -17];
+  var OFFS = [0, 8, -8, 11, -11];
+  // 每次快照只更新目标进度；真正的移动由 animCars() 逐帧沿赛道路径插值，车子就不会“抄近路”冲出赛道
   function renderCircuit() {
     var T = TRACKS[curTrack]; if (!T || !pathEls.length) return;
     var tpl = st.cfg.tapsPerLap, list = st.top.slice(0, 22), seen = {};
     list.forEach(function (e, i) {
       var no = e[0], name = e[1], taps = e[2]; seen[no] = 1;
-      var c = ccars[no], fresh = false;
+      var c = ccars[no];
       if (!c) {
         var g = svgEl('g', { 'class': 'ccar' });
-        var circ = svgEl('circle', { r: 15 }), num = svgEl('text', { 'class': 'cn', 'text-anchor': 'middle', dy: 5 }), lb = svgEl('text', { 'class': 'cl', x: 23, dy: 7 });
-        num.textContent = no; g.appendChild(circ); g.appendChild(num); g.appendChild(lb); cgroup.appendChild(g);
-        c = ccars[no] = { el: g, circ: circ, lb: lb, f: 0, label: null, rank: -1 }; fresh = true;
+        var circ = svgEl('circle', { r: 15 }), num = svgEl('text', { 'class': 'cn', 'text-anchor': 'middle', dy: 5 }), lb = svgEl('text', { 'class': 'cl', x: 24, dy: 7 });
+        num.textContent = no; num.setAttribute('dy', 6); g.appendChild(circ); g.appendChild(num); cgroup.appendChild(g);
+        var lg = svgEl('g', {}); lg.appendChild(lb); lgroup.appendChild(lg);
+        c = ccars[no] = { el: g, lg: lg, circ: circ, lb: lb, cur: taps / tpl, tgt: taps / tpl, off: 0, offT: 0, lane: 0, label: null, rank: -1 };
         circ.setAttribute('fill', colorOf(no));
       }
-      var pi = T.kind === 'oval' ? i % T.lanes.length : 0, L = pathLens[pi], f = (taps % tpl) / tpl;
-      var P = pathEls[pi].getPointAtLength(f * L), x = P.x, y = P.y;
-      if (T.kind === 'circuit') {
-        var a = f * L + 2 <= L ? P : pathEls[pi].getPointAtLength(f * L - 2), b = f * L + 2 <= L ? pathEls[pi].getPointAtLength(f * L + 2) : P;
-        var dx = b.x - a.x, dy = b.y - a.y, dl = Math.hypot(dx, dy) || 1, off = OFFS[i % 5];
-        x += -dy / dl * off; y += dx / dl * off;
-      }
-      var wrapped = !fresh && f < c.f - 0.5;
-      if (fresh || wrapped) c.el.style.transition = 'none';
-      c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
-      if (fresh || wrapped) { void c.el.getBoundingClientRect(); c.el.style.transition = ''; }
-      c.f = f;
+      c.tgt = taps / tpl; if (c.tgt < c.cur) c.cur = c.tgt;
+      c.lane = T.kind === 'oval' ? no % T.lanes.length : 0;
+      c.offT = T.kind === 'circuit' ? OFFS[i % 5] : 0;
+      c.rank = c.rank === -1 ? -2 : c.rank;
       var lab = i < 5 ? name : '';
       if (c.label !== lab) { c.lb.textContent = lab; c.label = lab; }
-      if (c.rank !== i) {
-        c.rank = i;
-        c.el.setAttribute('class', 'ccar' + (i < 3 ? ' p' + (i + 1) : ''));
+      if (c.rk !== i) {
+        c.rk = i;
+        c.el.setAttribute('class', 'ccar' + (i < 3 ? ' p' + (i + 1) : '')); c.lb.setAttribute('class', 'cl' + (i === 0 ? ' p1' : ''));
         c.circ.setAttribute('fill', i === 0 ? '#ffc92b' : i === 1 ? '#dfe3ea' : i === 2 ? '#e0a070' : colorOf(no));
         c.circ.setAttribute('r', i < 3 ? 17 : 15);
       }
     });
-    Object.keys(ccars).forEach(function (no) { if (!seen[no]) { cgroup.removeChild(ccars[no].el); delete ccars[no]; } });
+    var sig = list.map(function (e) { return e[0]; }).join(',');
+    if (sig !== zsig) { zsig = sig; for (var zi = list.length - 1; zi >= 0; zi--) { var zc = ccars[list[zi][0]]; if (zc) cgroup.appendChild(zc.el); } }
+    Object.keys(ccars).forEach(function (no) { if (!seen[no]) { cgroup.removeChild(ccars[no].el); lgroup.removeChild(ccars[no].lg); delete ccars[no]; } });
   }
+  var lastAnim = 0, zsig = '';
+  function animCars(ts) {
+    requestAnimationFrame(animCars);
+    var dt = Math.min(0.1, (ts - lastAnim) / 1000 || 0.016); lastAnim = ts;
+    if (curTrack === 'straight' || !pathEls.length) return;
+    var T = TRACKS[curTrack], k = 1 - Math.exp(-dt / 0.14);
+    for (var no in ccars) {
+      var c = ccars[no], pi = T.kind === 'oval' ? c.lane : 0, L = pathLens[pi], p = pathEls[pi];
+      c.cur += (c.tgt - c.cur) * k; c.off += (c.offT - c.off) * k;
+      var f = c.cur - Math.floor(c.cur), s = f * L, P = p.getPointAtLength(s), x = P.x, y = P.y;
+      if (T.kind === 'circuit') {
+        var a = p.getPointAtLength((s - 3 + L) % L), b = p.getPointAtLength((s + 3) % L);
+        var dx = b.x - a.x, dy = b.y - a.y, dl = Math.hypot(dx, dy) || 1;
+        x += -dy / dl * c.off; y += dx / dl * c.off;
+      }
+      var tf = 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')';
+      c.el.setAttribute('transform', tf); c.lg.setAttribute('transform', tf);
+    }
+  }
+  requestAnimationFrame(animCars);
 
   function renderLanes() {
     var tpl = st.cfg.tapsPerLap, list = st.top.slice(0, 22), seen = {};
