@@ -34,7 +34,7 @@ const S = {
     stageCn: '总决赛',
     durationSec: 60,
     tapsPerLap: 25,
-    maxCps: 14,                // 单个玩家每秒最多计入的点击数（防作弊）
+    maxCps: 18,                // 单个玩家每秒最多计入的点击数（防作弊；双指狂点也能跟上）
     track: 'sepang',           // 赛道：sepang | singapore | oval | straight
     music: true,               // 大屏是否播放音乐和音效
     soundtrack: 'default'      // 'default' = 内置合成音乐；否则为 public/audio/ 里的文件名
