@@ -55,13 +55,16 @@
 
     // ---- 鼓与乐器
     function kick(t, v) {
-      tone(t, 'sine', 160, 0.2, v, musicBus, { slideTo: 42, slideTime: 0.14 });
-      noise(t, 0.02, v * 0.25, 'highpass', 2000, musicBus);
+      tone(t, 'sine', 150, 0.24, v, musicBus, { slideTo: 44, slideTime: 0.05 });
+      tone(t, 'triangle', 90, 0.12, v * 0.35, musicBus, { slideTo: 48, slideTime: 0.08 });
+      noise(t, 0.02, v * 0.3, 'highpass', 2000, musicBus);
     }
     function snare(t, v) { noise(t, 0.16, v, 'bandpass', 1900, musicBus, { q: 0.8 }); tone(t, 'triangle', 190, 0.09, v * 0.5, musicBus); }
     function hat(t, v, open) { noise(t, open ? 0.12 : 0.035, v, 'highpass', 7500, musicBus); }
-    function bass(t, f, dur) {
-      tone(t, 'sawtooth', f, dur, 0.2, musicBus, { lp: 420, q: 4, attack: 0.006 });
+    function bass(t, f, dur, i) {
+      var cut = 320 + 1700 * (i || 0);
+      tone(t, 'sawtooth', f, dur, 0.15, musicBus, { lp: cut, q: 5, attack: 0.006, detune: 12 });
+      tone(t, 'sawtooth', f, dur, 0.15, musicBus, { lp: cut, q: 5, attack: 0.006, detune: -12 });
       tone(t, 'sine', f / 2, dur, 0.22, musicBus);
     }
     function arp(t, f, dur, v) { tone(t, 'sawtooth', f, dur, v, musicBus, { lp: 2400, q: 3, detune: 6 }); }
@@ -75,6 +78,9 @@
       { root: 82.41, n: [164.81, 207.65, 246.94, 329.63] }
     ];
     var ARP = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 2, 1];
+    // 最后 10 秒的紧张音阶：A 弗里吉亚属音阶（A Bb C# D E F G A）
+    var PHR = [440, 466.16, 554.37, 587.33, 659.25, 698.46, 783.99, 880];
+    var PH_PAT = [0, 2, 4, 2, 5, 4, 2, 1, 0, 2, 4, 5, 6, 5, 4, 7];
 
     // 音乐状态
     var M = { on: false, startT: 0, endT: 0, dur: 60, next: 0, step: 0, enabled: true, key: '' };
@@ -98,8 +104,12 @@
       }
       if (i > 0.3 && (s === 4 || s === 12)) snare(t, 0.3 + 0.15 * i);
       if (i > 0.6 && bar === 3 && s >= 12) snare(t, 0.18);
-      if (s % 2 === 0) bass(t, c.root * ((s === 6 || s === 14) && i > 0.4 ? 2 : 1), stepDur * 1.7);
+      if (s % 2 === 0) bass(t, c.root * ((s === 6 || s === 14) && i > 0.4 ? 2 : 1), stepDur * 1.7, i);
       if ((i > 0.25 && s % 2 === 0) || i > 0.55) arp(t, c.n[ARP[s] % 4] * (i > 0.8 && s % 4 === 3 ? 2 : 1), stepDur * 0.9, 0.05 + 0.05 * i);
+      if (M.endT && t >= M.endT - 10 && t < M.endT) {
+        var q = (t - (M.endT - 10)) / 10;
+        arp(t, PHR[PH_PAT[s]] * (q > 0.6 ? 2 : 1), stepDur * 0.8, q > 0.5 ? 0.03 : 0.045 + 0.02 * q);   // 最后 5 秒把高频让给上升音和滴答
+      }
       if (i > 0.7 && s === 0) stab(t, [c.n[0] * 2, c.n[1] * 2, c.n[2] * 2], 0.045);
     }
     // 把已排好的音乐推进到 until（ctx 时间）
@@ -107,7 +117,9 @@
       if (!M.on || !M.enabled) return;
       var guard = 0;
       while (M.next < until && guard++ < 400) {
-        var bpm = 126 + 22 * intensity(M.next), sd = 60 / bpm / 4;
+        var bpm = 124 + 18 * intensity(M.next);
+        if (M.endT && M.next >= M.endT - 10) bpm += 14 * Math.min(1, (M.next - (M.endT - 10)) / 10);   // 最后 10 秒再提速到约 156 BPM
+        var sd = 60 / bpm / 4;
         if (M.next >= M.startT - 0.001) playStep(M.step, M.next, sd);
         M.next += sd; M.step++;
       }
@@ -127,8 +139,9 @@
       var fr = [523.25, 587.33, 659.25, 698.46, 783.99], now = ctx.currentTime;
       for (var n = 1; n <= 5; n++) {
         var t = goT - 6 + n;
-        if (t > now) tone(t, 'square', fr[n - 1], 0.2, 0.18, sfxBus, { lp: 3500 });
+        if (t > now) { tone(t, 'square', fr[n - 1], 0.2, 0.18, sfxBus, { lp: 3500 }); tone(t, 'sine', 110, 0.22, 0.3, sfxBus, { slideTo: 70, slideTime: 0.18 }); }
       }
+      if (goT - 1 > now) tone(goT - 1, 'sawtooth', 70, 1.0, 0.11, sfxBus, { slideTo: 330, slideTime: 0.95, lp: 1100, q: 3, attack: 0.3 });
       if (goT > now) {
         tone(goT, 'square', 1046.5, 0.7, 0.16, sfxBus, { lp: 4000 });
         tone(goT, 'square', 1568, 0.7, 0.12, sfxBus, { lp: 4000 });
@@ -143,17 +156,37 @@
       var st = Math.max(t0, now), left = endT - st;
       var f0 = 180 * Math.pow(1400 / 180, (st - t0) / 10);
       tone(st, 'sawtooth', f0, left, 0.05, musicBus, { slideTo: 1400, slideTime: left, lp: 2500, attack: 0.3 });
-      for (var k = 10; k >= 1; k--) {
-        var t = endT - k;
-        if (t > now) tone(t, 'square', k <= 3 ? 2400 : 1800, 0.04, k <= 3 ? 0.2 : 0.12, sfxBus, { lp: 5000 });
-      }
+      noise(st, left, 0.16, 'bandpass', 400 * Math.pow(15, (st - t0) / 10), musicBus, { sweepTo: 6000, q: 6, attack: left * 0.5 });
+      // 滴答：前 4 秒每秒 1 次，中间每 0.5 秒，最后 3 秒每 0.25 秒，越来越急
+      var times = [], tt;
+      for (tt = t0; tt < endT - 6; tt += 1) times.push(tt);
+      for (tt = endT - 6; tt < endT - 3; tt += 0.5) times.push(tt);
+      for (tt = endT - 3; tt < endT - 0.01; tt += 0.25) times.push(tt);
+      times.forEach(function (x) {
+        if (x <= now) return;
+        var late = x >= endT - 3;
+        tone(x, 'square', late ? 2637 : (x >= endT - 6 ? 2093 : 1760), 0.045, late ? 0.2 : 0.13, sfxBus, { lp: 5500, attack: 0.003 });
+      });
     };
     // ---- 终点
     E.fanfare = function (t) {
+      tone(t, 'sine', 120, 0.9, 0.55, sfxBus, { slideTo: 30, slideTime: 0.7 });
+      noise(t, 1.6, 0.3, 'highpass', 3000, sfxBus, { attack: 0.004 });
       [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(t + i * 0.14, 'sawtooth', f, 0.3, 0.13, sfxBus, { lp: 3200 }); });
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f) { tone(t + 0.62, 'sawtooth', f, 1.8, 0.07, sfxBus, { lp: 3000, attack: 0.02 }); });
       noise(t + 0.6, 2.0, 0.3, 'highpass', 4500, sfxBus);
       noise(t + 0.3, 3.8, 0.2, 'bandpass', 1500, sfxBus, { q: 0.4, attack: 0.9 });
+    };
+    // ---- 颁奖：冲线后的庆祝尾奏（大调、轻快，约 8 秒渐弱），避免高潮后能量断崖
+    E.outro = function (t0) {
+      var C = [[261.63, 329.63, 392, 523.25], [196, 246.94, 293.66, 392], [220, 261.63, 329.63, 440], [174.61, 220, 261.63, 349.23]];
+      for (var st = 0; st < 64; st++) {
+        var t = t0 + 1.2 + st * 0.125, fade = 1 - st / 70, ch = C[Math.floor(st / 16) % 4], s = st % 16;
+        if (s % 4 === 0) { tone(t, 'sine', 120, 0.2, 0.3 * fade, musicBus, { slideTo: 45, slideTime: 0.06 }); }
+        if (s % 2 === 0) tone(t, 'sawtooth', ch[[0, 1, 2, 3, 2, 1, 2, 3][(s / 2) % 8]], 0.2, 0.05 * fade, musicBus, { lp: 2600, q: 2, detune: 6 });
+        if (s === 0) ch.forEach(function (f) { tone(t, 'sawtooth', f / 2, 2.0, 0.035 * fade, musicBus, { lp: 1400, attack: 0.04 }); });
+        if (s % 4 === 2) noise(t, 0.04, 0.05 * fade, 'highpass', 7500, musicBus);
+      }
     };
     E.ding = function (t) { tone(t, 'sine', 784, 0.12, 0.12, sfxBus); tone(t + 0.09, 'sine', 1174.7, 0.22, 0.12, sfxBus); };
     E.chime = function (t) { [1046.5, 1318.5, 1568].forEach(function (f, i) { tone(t + i * 0.07, 'triangle', f, 0.3, 0.1, sfxBus); }); };
@@ -209,17 +242,17 @@
   }
 
   // ------------------------------------------------------------------ 离线渲染（用于自动检查音频是否正常）
-  function renderDemo(totalSec, sampleRate) {
+  function renderDemo(totalSec, sampleRate, goAt, raceSec) {
     var sr = sampleRate || 22050;
     var oc = new OfflineAudioContext(1, Math.ceil(totalSec * sr), sr);
     var E = Engine(oc, oc.destination);
-    var goT = 6, dur = totalSec - goT - 4, endT = goT + dur;
+    var goT = goAt || 6, dur = raceSec || (totalSec - goT - 4), endT = goT + dur;
     E.countdown(goT);
     E.startMusic(goT, endT, dur, 'demo');
     E.scheduleUntil(totalSec);
     E.final10(endT);
-    E.ding(goT + 3); E.chime(goT + 6);
-    E.fanfare(endT + 0.1);
+    E.ding(goT + 3); E.chime(goT + 10);
+    E.fanfare(endT + 0.1); E.outro(endT + 0.1);
     return oc.startRendering();
   }
 
@@ -290,7 +323,7 @@
         E.final10(en);
       } else if (m.phase === 'finished') {
         E.stopMusic(); E.engineOff(); stopCustom();
-        E.fanfare(ctx.currentTime + 0.05);
+        E.fanfare(ctx.currentTime + 0.05); E.outro(ctx.currentTime + 0.05);
       }
     }
 

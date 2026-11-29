@@ -17,6 +17,10 @@
   .cjk { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-style: normal; font-weight: 700; }
 
   #snd { position: absolute; left: 40px; top: 134px; z-index: 60; font: 700 15px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; color: #fff; opacity: .85; letter-spacing: 1px; }
+  #snd:not(.need) { opacity: .4; }
+  #flash { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 460; pointer-events: none; background: #fff; opacity: 0; }
+  #flash.go { animation: flash .6s ease-out; }
+  @keyframes flash { 0% { opacity: .65; } 100% { opacity: 0; } }
   #snd.need { color: #ffcf5a; animation: blink 1s steps(2) infinite; opacity: 1; }
   /* ---------- 顶栏 ---------- */
   #head { position: absolute; left: 0; top: 0; width: 1920px; height: 160px; }
@@ -38,6 +42,13 @@
   #timebox .tm { font-size: 56px; letter-spacing: 1px; color: #5bd1ff; text-shadow: 0 0 20px #5bd1ff88; font-variant-numeric: tabular-nums; }
   #timebox.warn .tm { color: #ff3b4e; text-shadow: 0 0 20px #ff3b4eaa; animation: blink .5s steps(2) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
+  #redvig { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 450; pointer-events: none; opacity: 0; box-shadow: inset 0 0 170px 45px #ff1030dd; }
+  #stage.final #redvig { animation: vig 1s ease-in-out infinite; }
+  #stage.final3 #redvig { animation-duration: .5s; }
+  @keyframes vig { 0%, 100% { opacity: .12; } 50% { opacity: .8; } }
+  #stage.final #timebox { transform: scale(1.08); transform-origin: right center; }
+  #stage.final3 #track { animation: shake .14s linear infinite; }
+  @keyframes shake { 0% { transform: translate(0, 0); } 25% { transform: translate(2px, -1px); } 50% { transform: translate(-1px, 2px); } 75% { transform: translate(-2px, 0); } 100% { transform: translate(0, 0); } }
 
   /* ---------- 左：实时排名 ---------- */
   #rank { left: 40px; top: 180px; width: 580px; height: 790px; padding: 0; overflow: hidden; }
@@ -154,7 +165,7 @@
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage"><div id="redvig"></div><div id="flash"></div>
   <div id="conn">连接中 Reconnecting…</div>
 
   <div id="snd"></div>
@@ -311,7 +322,7 @@
     $('ov-lobby').classList.toggle('on', st.phase === 'lobby');
     $('ov-cd').classList.toggle('on', st.phase === 'countdown');
     $('ov-end').classList.toggle('on', st.phase === 'finished');
-    if (st.phase === 'finished') startConfetti(); else stopConfetti();
+    if (st.phase === 'finished') { if (!cf.on) { var fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); } startConfetti(); } else stopConfetti();
   }
 
   // ---- 二维码
@@ -342,11 +353,11 @@
   carsEl.style.cssText = 'position:absolute;left:60px;top:34px';
   (function () { var h = ''; for (var i = 0; i <= 22; i++) h += '<div class="lane" style="top:' + (i * LANE) + 'px"></div>'; lanesEl.innerHTML = h; })();
   lanesEl.style.left = '60px';
-  function clearCars() { carsEl.innerHTML = ''; cars = {}; if (cgroup) cgroup.innerHTML = ''; if (lgroup) lgroup.innerHTML = ''; ccars = {}; zsig = ''; }
+  function clearCars() { carsEl.innerHTML = ''; cars = {}; if (cgroup) cgroup.innerHTML = ''; if (lgroup) lgroup.innerHTML = ''; if (tgroup) tgroup.innerHTML = ''; ccars = {}; zsig = ''; }
   function renderTrack() { if (curTrack === 'straight') renderLanes(); else renderCircuit(); }
 
   // ---- 赛道形状（SVG）：赛车沿路径移动
-  var NS = 'http://www.w3.org/2000/svg', curTrack = '', ccars = {}, pathEls = [], pathLens = [], cgroup = null, lgroup = null;
+  var NS = 'http://www.w3.org/2000/svg', curTrack = '', ccars = {}, pathEls = [], pathLens = [], cgroup = null, lgroup = null, tgroup = null;
   function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function setTrack(id) {
     if (!window.TRACKS || !TRACKS[id]) id = 'sepang';
@@ -383,7 +394,7 @@
       var ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
       svg.appendChild(svgEl('rect', { x: -4, y: -(T.width / 2 + 4), width: 8, height: T.width + 8, fill: 'url(#chk)', transform: 'translate(' + p0.x + ' ' + p0.y + ') rotate(' + ang + ')' }));
     }
-    cgroup = svgEl('g', {}); svg.appendChild(cgroup); lgroup = svgEl('g', {}); svg.appendChild(lgroup);
+    tgroup = svgEl('g', {}); svg.appendChild(tgroup); cgroup = svgEl('g', {}); svg.appendChild(cgroup); lgroup = svgEl('g', {}); svg.appendChild(lgroup);
   }
   var OFFS = [0, 8, -8, 11, -11];
   // 每次快照只更新目标进度；真正的移动由 animCars() 逐帧沿赛道路径插值，车子就不会“抄近路”冲出赛道
@@ -397,8 +408,9 @@
         var g = svgEl('g', { 'class': 'ccar' });
         var circ = svgEl('circle', { r: 15 }), num = svgEl('text', { 'class': 'cn', 'text-anchor': 'middle', dy: 5 }), lb = svgEl('text', { 'class': 'cl', x: 24, dy: 7 });
         num.textContent = no; num.setAttribute('dy', 6); g.appendChild(circ); g.appendChild(num); cgroup.appendChild(g);
-        var lg = svgEl('g', {}); lg.appendChild(lb); lgroup.appendChild(lg);
-        c = ccars[no] = { el: g, lg: lg, circ: circ, lb: lb, cur: taps / tpl, tgt: taps / tpl, off: 0, offT: 0, lane: 0, label: null, rank: -1 };
+        var lg = svgEl('g', {}); lg.appendChild(lb); lgroup.appendChild(lg); g.style.visibility = 'hidden'; lg.style.visibility = 'hidden';
+        var trl = []; for (var ti = 0; ti < 5; ti++) { var tc = svgEl('circle', { r: 10 - ti }); tc.style.display = 'none'; tgroup.appendChild(tc); trl.push(tc); }
+        c = ccars[no] = { el: g, lg: lg, trl: trl, circ: circ, lb: lb, cur: taps / tpl, tgt: taps / tpl, off: 0, offT: 0, lane: 0, label: null, rank: -1 };
         circ.setAttribute('fill', colorOf(no));
       }
       c.tgt = taps / tpl; if (c.tgt < c.cur) c.cur = c.tgt;
@@ -416,7 +428,7 @@
     });
     var sig = list.map(function (e) { return e[0]; }).join(',');
     if (sig !== zsig) { zsig = sig; for (var zi = list.length - 1; zi >= 0; zi--) { var zc = ccars[list[zi][0]]; if (zc) cgroup.appendChild(zc.el); } }
-    Object.keys(ccars).forEach(function (no) { if (!seen[no]) { cgroup.removeChild(ccars[no].el); lgroup.removeChild(ccars[no].lg); delete ccars[no]; } });
+    Object.keys(ccars).forEach(function (no) { if (!seen[no]) { cgroup.removeChild(ccars[no].el); lgroup.removeChild(ccars[no].lg); ccars[no].trl.forEach(function (tc) { tgroup.removeChild(tc); }); delete ccars[no]; } });
   }
   var lastAnim = 0, zsig = '';
   function animCars(ts) {
@@ -435,6 +447,15 @@
       }
       var tf = 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')';
       c.el.setAttribute('transform', tf); c.lg.setAttribute('transform', tf);
+      if (!c.shown) { c.shown = 1; c.el.style.visibility = ''; c.lg.style.visibility = ''; }
+      for (var ti = 0; ti < 5; ti++) {
+        var tc = c.trl[ti];
+        if (c.rk > 4 || c.rk === undefined) { tc.style.display = 'none'; continue; }
+        var ts = ((s - (ti + 1) * 13) % L + L) % L, TP = p.getPointAtLength(ts), tx = TP.x, ty = TP.y;
+        if (T.kind === 'circuit') { var ta = p.getPointAtLength((ts - 3 + L) % L), tb = p.getPointAtLength((ts + 3) % L), tdx = tb.x - ta.x, tdy = tb.y - ta.y, tdl = Math.hypot(tdx, tdy) || 1; tx += -tdy / tdl * c.off; ty += tdx / tdl * c.off; }
+        tc.style.display = ''; tc.setAttribute('cx', tx.toFixed(1)); tc.setAttribute('cy', ty.toFixed(1));
+        tc.setAttribute('fill', c.rk === 0 ? '#ffc92b' : c.rk === 1 ? '#dfe3ea' : c.rk === 2 ? '#e0a070' : '#5bd1ff'); tc.setAttribute('opacity', (0.5 - ti * 0.09).toFixed(2));
+      }
     }
   }
   requestAnimationFrame(animCars);
@@ -534,13 +555,15 @@
       var left = st.endAt - t, dur = st.cfg.durationSec * 1000;
       $('tm').textContent = TR.fmtTime(left);
       $('timebox').classList.toggle('warn', left <= 10000 && dur > 15000);
+      var fin = left <= 10000 && left > 0 && dur > 15000;
+      $('stage').classList.toggle('final', fin); $('stage').classList.toggle('final3', fin && left <= 3000);
       var p = Math.max(0, Math.min(1, 1 - left / dur));
       $('pbar').firstElementChild.style.width = (p * 100) + '%'; $('pct').textContent = Math.round(p * 100) + '%';
     } else if (st.phase === 'finished') {
-      $('tm').textContent = '00:00'; $('timebox').classList.remove('warn');
+      $('tm').textContent = '00:00'; $('timebox').classList.remove('warn'); $('stage').classList.remove('final', 'final3');
       $('pbar').firstElementChild.style.width = '100%'; $('pct').textContent = '100%';
     } else {
-      $('tm').textContent = TR.fmtTime(st.cfg.durationSec * 1000); $('timebox').classList.remove('warn');
+      $('tm').textContent = TR.fmtTime(st.cfg.durationSec * 1000); $('timebox').classList.remove('warn'); $('stage').classList.remove('final', 'final3');
       $('pbar').firstElementChild.style.width = '0%'; $('pct').textContent = '0%';
     }
     if (st.phase === 'countdown') {
