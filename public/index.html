@@ -164,12 +164,14 @@
     if (m.t === 'phase') {
       var prev = st.phase;
       st.phase = m.phase; st.cfg = m.config; st.endAt = m.endAt; st.cdEnd = m.countdownEnd; st.startAt = m.startAt;
-      if (m.phase === 'countdown' || (m.phase === 'lobby' && prev !== 'lobby')) { st.taps = 0; st.pending = 0; st.rank = 0; st.laps = 0; }
+      if (m.phase === 'countdown' || (m.phase === 'lobby' && prev !== 'lobby')) { st.taps = 0; st.pending = 0; st.rank = 0; st.laps = 0; st.tok = undefined; st.tokTs = 0; }
       applyBrand(); render(); return;
     }
     if (m.t === 'me') {
       st.rank = m.r; st.total = m.n; st.laps = m.l;
-      if (m.k < st.taps - 30 || m.k > st.taps) st.taps = m.k; // 以服务器为准（被限速时回拉）
+      // 以服务器为准：只在落后时补上；本地不会比服务器多很多（手机端已按同样的限速计数），所以不会出现圈数突然倒退
+      var srv = m.k + st.pending;
+      if (srv > st.taps) st.taps = srv; else if (st.taps > srv + 25) st.taps = srv;
       return;
     }
     if (m.t === 'final') {
@@ -220,7 +222,10 @@
   pad.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     if (st.phase !== 'racing' || api.now() < st.startAt) return;
-    st.taps++; st.pending++;
+    // 和服务器一样的限速（每秒最多 maxCps 次，略保守）：超出的点击只有动画反馈、不计数，显示的圈数才和服务器一致
+    var nowT = Date.now(), cps = ((st.cfg && st.cfg.maxCps) || 14) * 0.95;
+    st.tok = Math.min(cps, (st.tok === undefined ? cps : st.tok) + (nowT - (st.tokTs || nowT)) / 1000 * cps); st.tokTs = nowT;
+    if (st.tok >= 1) { st.tok -= 1; st.taps++; st.pending++; }
     if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* ignore */ } }
     var r = pad.getBoundingClientRect(), d = document.createElement('div');
     d.className = 'ripple'; d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
