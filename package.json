@@ -1,0 +1,13 @@
+{
+  "name": "tap-rush",
+  "version": "1.0.0",
+  "description": "现场互动点击赛车游戏 — 手机狂点，大屏实时赛况（零依赖）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "loadtest": "node tools/loadtest.js 3000 admin 300 20"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
