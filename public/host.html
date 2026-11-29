@@ -77,6 +77,8 @@
         <option value="oval">体育场跑道 Stadium track</option>
         <option value="straight">直线赛道 Drag strip</option></select></div>
       <div><label>大屏音乐和音效 Sound</label><select id="c-music"><option value="1">开 On</option><option value="0">关 Off</option></select></div>
+      <div><label>配乐 Soundtrack</label><select id="c-sound"><option value="default">内置合成音乐 Built-in</option></select>
+        <div style="margin-top:6px;display:flex;gap:8px;align-items:center"><button type="button" id="b-prev" style="padding:6px 12px">▶ 试听 Preview</button><small id="s-sndn" style="opacity:.6"></small></div></div>
     </div>
     <div class="btns" style="margin-top:14px"><button id="b-save">保存设置 Save</button></div>
   </section>
@@ -125,7 +127,25 @@
     if (!c || st.filled) return; st.filled = true;
     $('c-title').value = c.title; $('c-titleCn').value = c.titleCn; $('c-stage').value = c.stage; $('c-stageCn').value = c.stageCn;
     $('c-dur').value = c.durationSec; $('c-tpl').value = c.tapsPerLap; $('c-cps').value = c.maxCps; $('c-track').value = c.track || 'sepang'; $('c-music').value = c.music === false ? '0' : '1';
+    st.wantSound = c.soundtrack || 'default'; applySound();
   }
+  // 配乐库：public/audio/ 里的音频文件（上传到 GitHub 后重新部署即可出现在这里）
+  var tracks = [];
+  function applySound() {
+    var sel = $('c-sound'), want = st.wantSound || sel.value || 'default';
+    sel.innerHTML = '<option value="default">内置合成音乐 Built-in</option>' + tracks.map(function (f) { return '<option value="' + TR.esc(f) + '">' + TR.esc(f) + '</option>'; }).join('');
+    sel.value = tracks.indexOf(want) >= 0 ? want : 'default';
+    $('s-sndn').textContent = tracks.length ? '已发现 ' + tracks.length + ' 首' : '还没有自带配乐，可上传到 GitHub 的 public/audio/';
+  }
+  fetch('/api/audio').then(function (r) { return r.json(); }).then(function (j) { tracks = j.tracks || []; applySound(); }).catch(function () { });
+  var prev = null;
+  $('b-prev').onclick = function () {
+    if (prev) { prev.pause(); prev = null; $('b-prev').textContent = '▶ 试听 Preview'; return; }
+    var f = $('c-sound').value; if (f === 'default') { $('msg').textContent = '内置音乐在大屏上才会合成播放，请在大屏试听'; setTimeout(function () { $('msg').textContent = ''; }, 3500); return; }
+    prev = new Audio('/audio/' + encodeURIComponent(f)); prev.play().catch(function () { }); $('b-prev').textContent = '■ 停止 Stop';
+    prev.onended = function () { prev = null; $('b-prev').textContent = '▶ 试听 Preview'; };
+  };
+  $('c-sound').onchange = function () { if (prev) { prev.pause(); prev = null; $('b-prev').textContent = '▶ 试听 Preview'; } };
   function upd() {
     $('phase').textContent = PH[st.phase] || st.phase;
     var busy = st.phase === 'countdown' || st.phase === 'racing';
@@ -144,7 +164,7 @@
   $('b-save').onclick = function () {
     cmd({ a: 'config', config: { title: $('c-title').value, titleCn: $('c-titleCn').value, stage: $('c-stage').value, stageCn: $('c-stageCn').value,
       durationSec: +$('c-dur').value, tapsPerLap: +$('c-tpl').value, maxCps: +$('c-cps').value,
-      track: $('c-track').value, music: $('c-music').value === '1' } });
+      track: $('c-track').value, music: $('c-music').value === '1', soundtrack: $('c-sound').value } });
   };
   setInterval(function () { $('s-time').textContent = st.phase === 'racing' ? TR.fmtTime(st.endAt - api.now()) : '-'; }, 250);
 

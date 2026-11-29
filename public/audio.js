@@ -268,15 +268,14 @@
     function applyVol() { if (E) E.master.gain.setTargetAtTime(S.muted ? 0 : S.vol, ctx.currentTime, 0.05); }
     function persist() { try { localStorage.setItem('tr_vol', String(S.vol)); localStorage.setItem('tr_muted', S.muted ? '1' : '0'); } catch (e) { /* ignore */ } }
 
+    var tracks = {};
     function probe() {
       try {
         fetch('/api/audio').then(function (r) { return r.json(); }).then(function (j) {
-          ['race', 'lobby'].forEach(function (name) {
-            if (!j[name]) return;
-            var el = new Audio('/audio/' + name + '.mp3'); el.loop = true; el.preload = 'auto';
-            custom[name] = el;
-            if (ctx) hook(name);
-          });
+          if (j.lobbyFile) {
+            var el = new Audio('/audio/' + encodeURIComponent(j.lobbyFile)); el.loop = true; el.preload = 'auto';
+            custom.lobby = el; if (ctx) hook('lobby');
+          }
         }).catch(function () { /* ignore */ });
       } catch (e) { /* ignore */ }
     }
@@ -284,9 +283,16 @@
       var el = custom[name]; if (!el || el._hooked || !ctx) return; el._hooked = true;
       try { var src = ctx.createMediaElementSource(el); src.connect(E.musicBus); } catch (e) { /* ignore */ }
     }
+    // 主持人在比赛设置里选的配乐（'default' 或 public/audio/ 里的文件名）
+    function raceTrack(cfg) {
+      var n = cfg && cfg.soundtrack;
+      if (!n || n === 'default') { custom.race = null; return null; }
+      if (!tracks[n]) { var el = new Audio('/audio/' + encodeURIComponent(n)); el.loop = true; el.preload = 'auto'; tracks[n] = el; }
+      custom.race = tracks[n]; hook('race'); return custom.race;
+    }
     probe();
     function playCustom(name) { var el = custom[name]; if (!el) return false; hook(name); try { el.currentTime = 0; el.play(); } catch (e) { /* ignore */ } return true; }
-    function stopCustom() { ['race', 'lobby'].forEach(function (n) { var el = custom[n]; if (el) { try { el.pause(); } catch (e) { /* ignore */ } } }); }
+    function stopCustom() { Object.keys(tracks).forEach(function (k) { try { tracks[k].pause(); } catch (e) { /* ignore */ } }); if (custom.lobby) { try { custom.lobby.pause(); } catch (e) { /* ignore */ } } }
 
     function unlock() {
       if (!ctx) {
@@ -303,9 +309,10 @@
     function onPhase(m) {
       S.last = m;
       if (!ctx || !S.enabled || !S.unlocked) return;
+      var cfg = m.config || {}, dur = cfg.durationSec || 60;
+      var rt = raceTrack(cfg);   // 选了自带配乐就提前开始下载
       var key = m.phase + ':' + m.countdownEnd + ':' + m.startAt;
       if (key === S.key) return; S.key = key;
-      var cfg = m.config || {}, dur = cfg.durationSec || 60;
       if (m.phase === 'lobby') {
         E.stopMusic(); E.engineOff(); stopCustom();
         if (!playCustom('lobby')) E.lobbyStart();
@@ -313,17 +320,17 @@
         E.lobbyStop(0.8); stopCustom();
         var go = toCtx(m.countdownEnd);
         E.countdown(go);
-        E.startMusic(go, go + dur, dur, 'm' + m.countdownEnd, !custom.race);
-        if (custom.race) setTimeout(function () { playCustom('race'); }, Math.max(0, m.countdownEnd - nowMs()));
+        E.startMusic(go, go + dur, dur, 'm' + m.countdownEnd, !rt);
+        if (rt) setTimeout(function () { playCustom('race'); }, Math.max(0, m.countdownEnd - nowMs()));
       } else if (m.phase === 'racing') {
         E.lobbyStop(0.4);
         var st = toCtx(m.startAt), en = toCtx(m.endAt);
-        if (!E.musicActive()) E.startMusic(st, en, dur, 'm' + m.startAt, !custom.race);   // 倒计时阶段已排好则不重来
-        if (custom.race && custom.race.paused) playCustom('race');
+        if (!E.musicActive()) E.startMusic(st, en, dur, 'm' + m.startAt, !rt);   // 倒计时阶段已排好则不重来
+        if (rt && rt.paused) { var seek = Math.max(0, (nowMs() - m.startAt) / 1000); playCustom('race'); if (seek > 1) { try { rt.currentTime = seek % (rt.duration || 1e9); } catch (e) { /* ignore */ } } }
         E.final10(en);
       } else if (m.phase === 'finished') {
         E.stopMusic(); E.engineOff(); stopCustom();
-        E.fanfare(ctx.currentTime + 0.05); E.outro(ctx.currentTime + 0.05);
+        E.fanfare(ctx.currentTime + 0.05); if (!rt) E.outro(ctx.currentTime + 0.05);
       }
     }
 
