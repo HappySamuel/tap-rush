@@ -34,7 +34,9 @@ const S = {
     stageCn: '总决赛',
     durationSec: 60,
     tapsPerLap: 25,
-    maxCps: 14                 // 单个玩家每秒最多计入的点击数（防作弊）
+    maxCps: 14,                // 单个玩家每秒最多计入的点击数（防作弊）
+    track: 'sepang',           // 赛道：sepang | singapore | oval | straight
+    music: true                // 大屏是否播放音乐和音效
   },
   players: new Map(),
   nextNo: 1,
@@ -351,6 +353,8 @@ function onCommand(c, m) {
       cf.durationSec = Math.round(num(v.durationSec, 10, 600, cf.durationSec));
       cf.tapsPerLap = Math.round(num(v.tapsPerLap, 5, 200, cf.tapsPerLap));
       cf.maxCps = Math.round(num(v.maxCps, 4, 30, cf.maxCps));
+      if (['sepang', 'singapore', 'oval', 'straight'].indexOf(v.track) >= 0) cf.track = v.track;
+      if (typeof v.music === 'boolean') cf.music = v.music;
       broadcastPhase();
       send(c, frame(JSON.stringify(hostStatus())));
       return reply(true);
@@ -451,6 +455,11 @@ function csvEscape(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
+  if (p === '/api/audio') {   // 是否放了自备音乐：public/audio/race.mp3 / lobby.mp3
+    const has = (n) => fs.existsSync(path.join(PUBLIC_DIR, 'audio', n + '.mp3'));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    return res.end(JSON.stringify({ race: has('race'), lobby: has('lobby') }));
+  }
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
   if (p === '/results.csv') {
