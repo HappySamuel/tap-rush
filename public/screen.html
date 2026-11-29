@@ -488,7 +488,7 @@
   var rowsEl = $('rows');
   function renderRank() {
     var tl = st.top.slice(0, 30), pages = Math.max(1, Math.ceil(tl.length / 10));
-    var page = st.phase === 'racing' ? Math.floor(Date.now() / 5000) % pages : 0;
+    var page = st.phase === 'racing' && !/[?&]pin=1/.test(location.search) ? Math.floor(Date.now() / 5000) % pages : 0;   // ?pin=1：榜单固定在第 1 页（录演示/投屏用）
     var from = page * 10, slice = tl.slice(from, from + 10), tpl = st.cfg.tapsPerLap, h = '';
     $('pg').textContent = tl.length ? 'P' + (from + 1) + '–' + Math.min(tl.length, from + 10) : '';
     slice.forEach(function (e, j) {
