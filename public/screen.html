@@ -16,6 +16,8 @@
   .it { font-style: italic; }
   .cjk { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; font-style: normal; font-weight: 700; }
 
+  #snd { position: absolute; left: 40px; top: 134px; z-index: 60; font: 700 15px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif; color: #fff; opacity: .85; letter-spacing: 1px; }
+  #snd.need { color: #ffcf5a; animation: blink 1s steps(2) infinite; opacity: 1; }
   /* ---------- 顶栏 ---------- */
   #head { position: absolute; left: 0; top: 0; width: 1920px; height: 160px; }
   .box { position: absolute; background: #0b0b1ecc; border: 2px solid #ffffff22; border-radius: 16px; }
@@ -77,10 +79,19 @@
   .car.p2 .dot { background: #dfe3ea !important; color: #20242c; } .car.p3 .dot { background: #e0a070 !important; color: #321a08; }
   .car.p1 .lb { color: #ffe27a; }
 
+  #circuit { position: absolute; left: 0; top: 0; width: 1220px; height: 790px; display: none; }
+  .ccar { transition: transform .28s linear; }
+  .ccar circle { stroke: #fff; stroke-width: 3; }
+  .ccar .cn { fill: #fff; font: 700 13px Arial, sans-serif; paint-order: stroke; stroke: #0007; stroke-width: 2px; }
+  .ccar .cl { fill: #fff; font: 700 22px "Arial Black", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; paint-order: stroke; stroke: #000; stroke-width: 5px; stroke-linejoin: round; }
+  .ccar.p1 .cl { fill: #ffe27a; }
+  #tname { position: absolute; left: 26px; top: 14px; font-size: 20px; letter-spacing: 3px; opacity: .8; z-index: 2; pointer-events: none; }
   /* ---------- 横幅 ---------- */
   #banner { position: absolute; left: 50%; bottom: 56px; transform: translate(-50%, 30px); opacity: 0; transition: .25s; z-index: 500; pointer-events: none;
     padding: 12px 38px; border-radius: 14px; font-size: 38px; white-space: nowrap; border: 3px solid #fff8; box-shadow: 0 10px 40px #000a; }
   #banner.on { opacity: 1; transform: translate(-50%, 0); }
+  #track.circ #banner { bottom: auto; top: 46%; transform: translate(-50%, -20px); }
+  #track.circ #banner.on { transform: translate(-50%, 0); }
   #banner.leader { background: linear-gradient(90deg, #14a84a, #7be07a); color: #04260f; }
   #banner.fastest { background: linear-gradient(90deg, #1257ff, #3fa0ff); }
   #banner.final10 { background: linear-gradient(90deg, #e10600, #ff5a4d); }
@@ -146,6 +157,7 @@
 <div id="stage">
   <div id="conn">连接中 Reconnecting…</div>
 
+  <div id="snd"></div>
   <div id="head">
     <div class="box it" id="drivers"><div class="ic">🏎</div><div><div class="lab">DRIVERS <span class="cjk">车手</span></div><div class="num" id="drv">0</div></div></div>
     <div id="title" class="it"><div class="t"><span id="ttl">TAP RUSH</span><span class="tc cjk" id="ttlc">点击狂飙</span></div><div class="sub">LIVE RACE · <span class="cjk">实时赛况</span></div></div>
@@ -163,6 +175,8 @@
     <div id="startline"></div><div id="fin"></div>
     <div id="lanes"></div>
     <div id="cars"></div>
+    <svg id="circuit" viewBox="0 0 1100 700" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="tname" class="it"></div>
     <div id="banner" class="it"></div>
   </div>
 
@@ -208,6 +222,8 @@
 </div>
 
 <script src="/qr.js"></script>
+<script src="/tracks.js"></script>
+<script src="/audio.js"></script>
 <script src="/common.js"></script>
 <script>
 (function () {
@@ -223,7 +239,7 @@
   addEventListener('resize', fit); fit();
   document.addEventListener('keydown', function (e) { if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } });
 
-  var st = { phase: 'lobby', cfg: { title: 'TAP RUSH', titleCn: '点击狂飙', stage: 'GRAND FINAL', stageCn: '总决赛', durationSec: 60, tapsPerLap: 25, maxCps: 14 },
+  var st = { phase: 'lobby', cfg: { title: 'TAP RUSH', titleCn: '点击狂飙', stage: 'GRAND FINAL', stageCn: '总决赛', durationSec: 60, tapsPerLap: 25, maxCps: 14, track: 'sepang', music: true },
              endAt: 0, cdEnd: 0, startAt: 0, top: [], total: 0, fastest: null, recent: [] };
 
   var api = TR.connect({
@@ -235,6 +251,7 @@
         var prev = st.phase;
         st.phase = m.phase; st.cfg = m.config; st.endAt = m.endAt; st.cdEnd = m.countdownEnd; st.startAt = m.startAt;
         applyCfg(); setOverlay();
+        audio.setEnabled(st.cfg.music !== false); audio.onPhase(m); updSnd();
         if (m.phase === 'finished' && prev !== 'finished') buildEnd();
         if (m.phase === 'lobby' || m.phase === 'countdown') { clearCars(); st.top = []; st.fastest = null; renderRank(); renderFoot(); }
       } else if (m.t === 'snap') {
@@ -243,10 +260,43 @@
         if (st.phase === 'lobby') renderChips();
         if (st.phase === 'racing' || st.phase === 'finished') { renderTrack(); renderRank(); renderFoot(); }
         if (st.phase === 'finished') buildEnd();
-        (m.ev || []).forEach(handleEvent);
+        (m.ev || []).forEach(function (ev) { handleEvent(ev); audio.event(ev); });
+        trackEngine(m);
       }
     }
   });
+
+  // ---- 声音（浏览器要求先点击一次页面才能发声）
+  var audio = RaceAudio.create({ nowMs: function () { return api.now(); } });
+  function updSnd() {
+    var el = $('snd'), S = audio.state;
+    if (st.cfg.music === false) { el.className = ''; el.textContent = '🔇 声音已在主持人页关闭 Sound off'; return; }
+    if (!S.unlocked) { el.className = 'need'; el.textContent = '🔇 点击一下屏幕，开启声音 · Click once to enable sound'; return; }
+    el.className = '';
+    el.textContent = S.muted ? '🔇 已静音 Muted（按 M 取消）' : '🔊 声音 ' + Math.round(S.vol * 100) + '%（M 静音 · ↑↓ 音量）';
+  }
+  function unlockAudio() { if (!audio.state.unlocked) { audio.unlock(); updSnd(); } }
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('keydown', function (e) {
+    unlockAudio();
+    if (e.key === 'm' || e.key === 'M') audio.toggleMute();
+    else if (e.key === 'ArrowUp') audio.setVolume(audio.state.vol + 0.1);
+    else if (e.key === 'ArrowDown') audio.setVolume(audio.state.vol - 0.1);
+    else return;
+    updSnd();
+  });
+  // 引擎声：根据领跑者每秒点击数
+  var lastLead = null, leadCps = 0;
+  function trackEngine(m) {
+    if (st.phase !== 'racing' || !m.top.length) { lastLead = null; return; }
+    var k = m.top[0][2];
+    if (lastLead && m.now > lastLead.now) {
+      var cps = (k - lastLead.k) / ((m.now - lastLead.now) / 1000);
+      if (cps >= 0) leadCps = leadCps * 0.6 + cps * 0.4;
+      audio.engine(leadCps);
+    }
+    lastLead = { k: k, now: m.now };
+  }
 
   function applyCfg() {
     var c = st.cfg;
@@ -255,6 +305,7 @@
     var d = c.durationSec;
     $('stg2').textContent = (d % 60 === 0 ? (d / 60) + ' MIN' : d + ' SEC') + ' RACE · TOP 22 ON TRACK';
     document.title = c.title + ' ' + c.titleCn + ' — Screen';
+    setTrack(c.track || 'sepang');
   }
   function setOverlay() {
     $('ov-lobby').classList.toggle('on', st.phase === 'lobby');
@@ -291,8 +342,88 @@
   carsEl.style.cssText = 'position:absolute;left:60px;top:34px';
   (function () { var h = ''; for (var i = 0; i <= 22; i++) h += '<div class="lane" style="top:' + (i * LANE) + 'px"></div>'; lanesEl.innerHTML = h; })();
   lanesEl.style.left = '60px';
-  function clearCars() { carsEl.innerHTML = ''; cars = {}; }
-  function renderTrack() {
+  function clearCars() { carsEl.innerHTML = ''; cars = {}; if (cgroup) cgroup.innerHTML = ''; ccars = {}; }
+  function renderTrack() { if (curTrack === 'straight') renderLanes(); else renderCircuit(); }
+
+  // ---- 赛道形状（SVG）：赛车沿路径移动
+  var NS = 'http://www.w3.org/2000/svg', curTrack = '', ccars = {}, pathEls = [], pathLens = [], cgroup = null;
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function setTrack(id) {
+    if (!window.TRACKS || !TRACKS[id]) id = 'sepang';
+    if (id === curTrack) return;
+    curTrack = id; clearCars();
+    var T = TRACKS[id], lane = T.kind === 'lanes';
+    ['lanes', 'startline', 'fin', 'cars'].forEach(function (k) { $(k).style.display = lane ? 'block' : 'none'; });
+    var rails = document.querySelectorAll('#track .rail');
+    for (var i = 0; i < rails.length; i++) rails[i].style.display = lane ? 'block' : 'none';
+    $('circuit').style.display = lane ? 'none' : 'block';
+    $('track').classList.toggle('circ', !lane);
+    $('tname').innerHTML = T.nameEn + ' <span class="cjk">' + T.nameCn + '</span>';
+    if (!lane) buildCircuit(T);
+  }
+  var CHK = '<defs><pattern id="chk" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#111"/><rect width="4" height="4" fill="#fff"/><rect x="4" y="4" width="4" height="4" fill="#fff"/></pattern></defs>';
+  function buildCircuit(T) {
+    var svg = $('circuit'), h = CHK;
+    pathEls = []; pathLens = [];
+    if (T.kind === 'circuit') {
+      h += '<path d="' + T.d + '" fill="none" stroke="#7d86c8" stroke-opacity=".5" stroke-width="' + (T.width + 8) + '" stroke-linejoin="round"/>';
+      h += '<path d="' + T.d + '" fill="none" stroke="#1b1f35" stroke-width="' + T.width + '" stroke-linejoin="round"/>';
+      h += '<path d="' + T.d + '" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="12 14"/>';
+    } else {
+      h += '<path d="' + T.outer + '" fill="#b5472f" stroke="#ffffff66" stroke-width="3"/>';
+      h += '<path d="' + T.infield + '" fill="#1f6b3a" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>';
+      for (var i = 1; i < T.boundaries.length - 1; i++) h += '<path d="' + T.boundaries[i] + '" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>';
+      h += '<rect x="' + (T.start.x - 4) + '" y="' + T.start.y2 + '" width="8" height="' + (T.start.y1 - T.start.y2) + '" fill="url(#chk)"/>';
+    }
+    svg.innerHTML = h;
+    var paths = T.kind === 'oval' ? T.lanes : [T.d];
+    paths.forEach(function (d) { var p = svgEl('path', { d: d, fill: 'none', stroke: 'none' }); svg.appendChild(p); pathEls.push(p); pathLens.push(p.getTotalLength()); });
+    if (T.kind === 'circuit') {
+      var p0 = pathEls[0].getPointAtLength(0), p1 = pathEls[0].getPointAtLength(2);
+      var ang = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
+      svg.appendChild(svgEl('rect', { x: -4, y: -(T.width / 2 + 4), width: 8, height: T.width + 8, fill: 'url(#chk)', transform: 'translate(' + p0.x + ' ' + p0.y + ') rotate(' + ang + ')' }));
+    }
+    cgroup = svgEl('g', {}); svg.appendChild(cgroup);
+  }
+  var OFFS = [0, 12, -12, 17, -17];
+  function renderCircuit() {
+    var T = TRACKS[curTrack]; if (!T || !pathEls.length) return;
+    var tpl = st.cfg.tapsPerLap, list = st.top.slice(0, 22), seen = {};
+    list.forEach(function (e, i) {
+      var no = e[0], name = e[1], taps = e[2]; seen[no] = 1;
+      var c = ccars[no], fresh = false;
+      if (!c) {
+        var g = svgEl('g', { 'class': 'ccar' });
+        var circ = svgEl('circle', { r: 15 }), num = svgEl('text', { 'class': 'cn', 'text-anchor': 'middle', dy: 5 }), lb = svgEl('text', { 'class': 'cl', x: 23, dy: 7 });
+        num.textContent = no; g.appendChild(circ); g.appendChild(num); g.appendChild(lb); cgroup.appendChild(g);
+        c = ccars[no] = { el: g, circ: circ, lb: lb, f: 0, label: null, rank: -1 }; fresh = true;
+        circ.setAttribute('fill', colorOf(no));
+      }
+      var pi = T.kind === 'oval' ? i % T.lanes.length : 0, L = pathLens[pi], f = (taps % tpl) / tpl;
+      var P = pathEls[pi].getPointAtLength(f * L), x = P.x, y = P.y;
+      if (T.kind === 'circuit') {
+        var a = f * L + 2 <= L ? P : pathEls[pi].getPointAtLength(f * L - 2), b = f * L + 2 <= L ? pathEls[pi].getPointAtLength(f * L + 2) : P;
+        var dx = b.x - a.x, dy = b.y - a.y, dl = Math.hypot(dx, dy) || 1, off = OFFS[i % 5];
+        x += -dy / dl * off; y += dx / dl * off;
+      }
+      var wrapped = !fresh && f < c.f - 0.5;
+      if (fresh || wrapped) c.el.style.transition = 'none';
+      c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      if (fresh || wrapped) { void c.el.getBoundingClientRect(); c.el.style.transition = ''; }
+      c.f = f;
+      var lab = i < 5 ? name : '';
+      if (c.label !== lab) { c.lb.textContent = lab; c.label = lab; }
+      if (c.rank !== i) {
+        c.rank = i;
+        c.el.setAttribute('class', 'ccar' + (i < 3 ? ' p' + (i + 1) : ''));
+        c.circ.setAttribute('fill', i === 0 ? '#ffc92b' : i === 1 ? '#dfe3ea' : i === 2 ? '#e0a070' : colorOf(no));
+        c.circ.setAttribute('r', i < 3 ? 17 : 15);
+      }
+    });
+    Object.keys(ccars).forEach(function (no) { if (!seen[no]) { cgroup.removeChild(ccars[no].el); delete ccars[no]; } });
+  }
+
+  function renderLanes() {
     var tpl = st.cfg.tapsPerLap, list = st.top.slice(0, 22), seen = {};
     list.forEach(function (e, i) {
       var no = e[0], name = e[1], taps = e[2];

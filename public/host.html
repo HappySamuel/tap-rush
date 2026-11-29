@@ -19,6 +19,8 @@
   .go { background: #16a34a; font-size: 20px; padding: 16px 28px; font-weight: 700; } .stop { background: #dc2626; } .warn { background: #b45309; }
   .btns { display: flex; gap: 10px; flex-wrap: wrap; }
   label { display: block; font-size: 13px; opacity: .8; margin: 10px 0 4px; }
+  select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ffffff33; background: #0003; color: #fff; font: inherit; }
+  select option { background: #1d1b30; }
   input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ffffff33; background: #0003; color: #fff; font: inherit; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat { display: flex; gap: 12px; } .stat div { flex: 1; background: #0003; border-radius: 10px; padding: 12px; text-align: center; }
@@ -69,6 +71,12 @@
       <div><label>比赛时长（秒）Duration</label><input id="c-dur" type="number" min="10" max="600"></div>
       <div><label>每圈点击数 Taps / lap</label><input id="c-tpl" type="number" min="5" max="200"></div>
       <div><label>每人每秒最多计 N 次点击（防作弊）</label><input id="c-cps" type="number" min="4" max="30"></div>
+      <div><label>赛道 Track</label><select id="c-track">
+        <option value="sepang">雪邦赛道 Sepang（示意）</option>
+        <option value="singapore">新加坡滨海湾 Marina Bay（示意）</option>
+        <option value="oval">体育场跑道 Stadium track</option>
+        <option value="straight">直线赛道 Drag strip</option></select></div>
+      <div><label>大屏音乐和音效 Sound</label><select id="c-music"><option value="1">开 On</option><option value="0">关 Off</option></select></div>
     </div>
     <div class="btns" style="margin-top:14px"><button id="b-save">保存设置 Save</button></div>
   </section>
@@ -116,7 +124,7 @@
   function fill(c) {
     if (!c || st.filled) return; st.filled = true;
     $('c-title').value = c.title; $('c-titleCn').value = c.titleCn; $('c-stage').value = c.stage; $('c-stageCn').value = c.stageCn;
-    $('c-dur').value = c.durationSec; $('c-tpl').value = c.tapsPerLap; $('c-cps').value = c.maxCps;
+    $('c-dur').value = c.durationSec; $('c-tpl').value = c.tapsPerLap; $('c-cps').value = c.maxCps; $('c-track').value = c.track || 'sepang'; $('c-music').value = c.music === false ? '0' : '1';
   }
   function upd() {
     $('phase').textContent = PH[st.phase] || st.phase;
@@ -135,7 +143,8 @@
   $('b-clr').onclick = function () { cmd({ a: 'clearbots' }); };
   $('b-save').onclick = function () {
     cmd({ a: 'config', config: { title: $('c-title').value, titleCn: $('c-titleCn').value, stage: $('c-stage').value, stageCn: $('c-stageCn').value,
-      durationSec: +$('c-dur').value, tapsPerLap: +$('c-tpl').value, maxCps: +$('c-cps').value } });
+      durationSec: +$('c-dur').value, tapsPerLap: +$('c-tpl').value, maxCps: +$('c-cps').value,
+      track: $('c-track').value, music: $('c-music').value === '1' } });
   };
   setInterval(function () { $('s-time').textContent = st.phase === 'racing' ? TR.fmtTime(st.endAt - api.now()) : '-'; }, 250);
 
