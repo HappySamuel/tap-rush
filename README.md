@@ -1,5 +1,11 @@
 # TAP RUSH 点击狂飙 · 现场互动点击赛车游戏
 
+![TAP RUSH demo](tap-rush-demo.gif)
+
+**What is this? / 这是什么？**
+A live-event tap-racing game with an F1-style big screen. 100–500 people scan a QR code on stage, join from their phones, and tap as fast as they can — their cars race on the big screen in real time, ending with a podium. Bilingual (中文 / English), zero dependencies (Node.js only).
+一个现场活动用的 F1 风格点击赛车游戏：观众扫码加入，用手机狂点屏幕，大屏上的赛车实时竞速，最后颁奖。中英双语，零依赖。
+
 玩家用手机扫码加入，比赛时拼命点屏幕，大屏幕上的赛车就跑得越快；60 秒后出名次、领奖台。
 中英双语，100–500 人同时玩（已用 500 个模拟连接压测通过）。**零依赖**，只需要安装 Node.js。
 
