@@ -36,7 +36,8 @@ const S = {
     tapsPerLap: 25,
     maxCps: 14,                // 单个玩家每秒最多计入的点击数（防作弊）
     track: 'sepang',           // 赛道：sepang | singapore | oval | straight
-    music: true                // 大屏是否播放音乐和音效
+    music: true,               // 大屏是否播放音乐和音效
+    soundtrack: 'default'      // 'default' = 内置合成音乐；否则为 public/audio/ 里的文件名
   },
   players: new Map(),
   nextNo: 1,
@@ -355,6 +356,7 @@ function onCommand(c, m) {
       cf.maxCps = Math.round(num(v.maxCps, 4, 30, cf.maxCps));
       if (['sepang', 'singapore', 'oval', 'straight'].indexOf(v.track) >= 0) cf.track = v.track;
       if (typeof v.music === 'boolean') cf.music = v.music;
+      if (typeof v.soundtrack === 'string') cf.soundtrack = (v.soundtrack !== 'default' && listTracks().indexOf(v.soundtrack) >= 0) ? v.soundtrack : 'default';
       broadcastPhase();
       send(c, frame(JSON.stringify(hostStatus())));
       return reply(true);
@@ -444,9 +446,18 @@ function onClose(c) {
 }
 
 // ---------------------------------------------------------------- HTTP
+// 配乐库：public/audio/ 里的音频文件（lobby.* 是大厅专用，不进比赛配乐列表）
+const AUDIO_EXT = ['.mp3', '.m4a', '.aac', '.ogg', '.wav'];
+function listTracks() {
+  try {
+    return fs.readdirSync(path.join(PUBLIC_DIR, 'audio'))
+      .filter((f) => AUDIO_EXT.indexOf(path.extname(f).toLowerCase()) >= 0 && !/^lobby\./i.test(f))
+      .sort((a, b) => a.localeCompare(b, 'zh'));
+  } catch (_) { return []; }
+}
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json'
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json'
 };
 const ROUTES = { '/': 'index.html', '/screen': 'screen.html', '/host': 'host.html' };
 
@@ -455,10 +466,10 @@ function csvEscape(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
-  if (p === '/api/audio') {   // 是否放了自备音乐：public/audio/race.mp3 / lobby.mp3
-    const has = (n) => fs.existsSync(path.join(PUBLIC_DIR, 'audio', n + '.mp3'));
+  if (p === '/api/audio') {   // 配乐库 + 是否放了大厅音乐 lobby.mp3
+    const lobby = AUDIO_EXT.map((e) => 'lobby' + e).find((f) => fs.existsSync(path.join(PUBLIC_DIR, 'audio', f))) || null;
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
-    return res.end(JSON.stringify({ race: has('race'), lobby: has('lobby') }));
+    return res.end(JSON.stringify({ tracks: listTracks(), lobbyFile: lobby }));
   }
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (p === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
@@ -470,12 +481,23 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="tap-rush-results.csv"' });
     return res.end('﻿' + lines.join('\n'));
   }
-  const file = ROUTES[p] || p.slice(1);
+  let file; try { file = ROUTES[p] || decodeURIComponent(p.slice(1)); } catch (_) { res.writeHead(400); return res.end(); }
   const full = path.normalize(path.join(PUBLIC_DIR, file));
   if (!full.startsWith(PUBLIC_DIR + path.sep) && full !== PUBLIC_DIR) { res.writeHead(403); return res.end(); }
   fs.readFile(full, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const type = MIME[path.extname(full).toLowerCase()] || 'application/octet-stream';
+    const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (rg && type.startsWith('audio/')) {   // 音频支持分段请求，浏览器才能循环/跳转
+      let a = rg[1] === '' ? Math.max(0, data.length - parseInt(rg[2], 10)) : parseInt(rg[1], 10);
+      let b = rg[1] !== '' && rg[2] !== '' ? Math.min(parseInt(rg[2], 10), data.length - 1) : data.length - 1;
+      if (a > b || a >= data.length) { res.writeHead(416, { 'Content-Range': 'bytes */' + data.length }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes ' + a + '-' + b + '/' + data.length, 'Content-Length': b - a + 1 });
+      return res.end(data.subarray(a, b + 1));
+    }
+    const h = { 'Content-Type': type, 'Cache-Control': type.startsWith('audio/') ? 'public, max-age=3600' : 'no-cache' };
+    if (type.startsWith('audio/')) h['Accept-Ranges'] = 'bytes';
+    res.writeHead(200, h);
     res.end(data);
   });
 });
