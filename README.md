@@ -96,3 +96,9 @@ node tools/loadtest.js <端口> <主持人密码> <模拟人数> <比赛秒数>
 - 单个服务器进程，适合 500 人左右；上千人需要更强的机器，或者再做优化。
 - 数据不持久化（不用数据库）。成绩请在每场结束后下载 CSV。
 - 手机端靠服务器统计点击；如果某位玩家网络很差，点击会延迟到达，但不会丢失。
+
+## 八、声明 · Notice
+
+- **用途 / Use**：仅供内部活动使用，版权保留，详见 [LICENSE](LICENSE)。 Internal event use only; all rights reserved — see [LICENSE](LICENSE).
+- **非官方 / Unofficial**：这是一个 F1 风格的粉丝向作品，与 Formula 1 及其赛事、车队、赞助商没有任何关联，也未获其授权或认可。F1 相关的名称、标志和商标属于各自的权利人。 This is an unofficial, fan-made, F1-style project, not affiliated with, authorized or endorsed by Formula 1, its events, teams or sponsors. F1-related names, logos and trademarks belong to their respective owners.
+- **赛道 / Circuits**：大屏上的赛道（雪邦、新加坡等）只是示意图，不是官方赛道图。 The circuits shown on screen are schematic illustrations, not official track maps.
