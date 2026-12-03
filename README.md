@@ -1,12 +1,8 @@
 # TAP RUSH 点击狂飙 · 现场互动点击赛车游戏
 
-<p align="center">
-  <a href="tap-rush-trailer.mp4" title="Play trailer / 点击观看预告片">
-    <img src="tap-rush-trailer-poster.jpg" alt="TAP RUSH trailer — click to play / 点击观看预告片" width="720">
-  </a>
-  <br>
-  <sub>▶ Trailer (10s) · 预告片（10 秒）— click to play / 点击播放</sub>
-</p>
+https://github.com/user-attachments/assets/9495780d-ea3e-4a19-b978-616a7a7f1301
+
+<sub>▶ Trailer (10s, with sound) · 预告片（10 秒，有声音）— also in the repo / 文件也在仓库里：[tap-rush-trailer.mp4](tap-rush-trailer.mp4)</sub>
 
 **How it plays / 实际玩法演示：**
 
